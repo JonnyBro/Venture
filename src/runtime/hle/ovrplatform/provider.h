@@ -147,11 +147,19 @@ std::shared_ptr<Provider> owned_library_provider(
     AppIdentity, std::shared_ptr<SecretStore>, std::shared_ptr<HttpTransport>);
 std::shared_ptr<Provider> owned_library_provider(
     AppIdentity, LaunchCredentials, std::shared_ptr<HttpTransport>);
+// One add-on the install's own plan.json catalog lists (sku and, when Meta
+// gave it, its IAP item id). Offline mode answers ownership for these without
+// Meta, so every DLC of the install counts as purchased.
+struct CatalogAddon {
+  std::string sku, iap_id;
+};
 // Offline mode: a local profile that never contacts Meta. Games see a signed-in
 // user and a successful entitlement, while anything that needs Meta's servers
-// (IAP, presence, leaderboards) answers as unavailable. Used when the launch
-// has no account and when the launcher starts a game in offline mode.
-std::shared_ptr<Provider> offline_provider(AppIdentity);
+// (IAP, presence, leaderboards) answers as unavailable. The catalog's add-ons
+// answer as owned and unlocked; an empty catalog keeps the empty purchase
+// list. Used when the launch has no account and when the launcher starts a
+// game in offline mode.
+std::shared_ptr<Provider> offline_provider(AppIdentity, std::vector<CatalogAddon> catalog = {});
 
 // Separate feasibility diagnostic. Never exposes candidate tokens to guest
 // code; success means only that Meta returned a candidate, not proven scope.

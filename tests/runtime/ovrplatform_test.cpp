@@ -476,6 +476,54 @@ TEST_CASE("Offline provider signs a local user in and grants entitlement") {
   CHECK(arena.live == 0);
 }
 
+TEST_CASE("Offline provider answers the install's catalog add-ons as owned") {
+  optest::Arena arena;
+  auto provider = offline_provider(
+      optest::app(),
+      {{"6100000000001", "610000000000101"}, {"9000000000002", ""}});
+  Session session(optest::app(), provider, arena.memory());
+  REQUIRE(session.initialize(optest::app().app_id) == InitResult::success);
+
+  // Every catalogued add-on answers as a durable, unexpired purchase.
+  session.request(optest::spec("ovr_IAP_GetViewerPurchases"));
+  const auto purchases = optest::wait_pop(session);
+  CHECK(session.get(purchases, "ovr_Message_IsError") == 0);
+  const auto array = session.get(purchases, "ovr_Message_GetPurchaseArray");
+  REQUIRE(array != 0);
+  CHECK(session.get(array, "ovr_PurchaseArray_GetSize") == 2);
+  const auto first = session.get(array, "ovr_PurchaseArray_GetElement", 0);
+  REQUIRE(first != 0);
+  CHECK(std::string(g2h<const char>(session.get(first, "ovr_Purchase_GetSKU"))) ==
+        "6100000000001");
+  CHECK(session.get(first, "ovr_Purchase_GetPurchaseID") == 610000000000101ULL);
+  CHECK(session.get(first, "ovr_Purchase_GetType") == 1);  // DURABLE
+  CHECK(session.get(first, "ovr_Purchase_GetExpirationTime") == 0);
+  CHECK(session.get(first, "ovr_Purchase_GetGrantTime") > 0);
+  const auto second = session.get(array, "ovr_PurchaseArray_GetElement", 1);
+  REQUIRE(second != 0);
+  CHECK(std::string(g2h<const char>(session.get(second, "ovr_Purchase_GetSKU"))) ==
+        "9000000000002");
+  // Without an IAP item id, the SKU itself names the purchase.
+  CHECK(std::string(g2h<const char>(session.get(second, "ovr_Purchase_GetPurchaseStrID"))) ==
+        "9000000000002");
+  session.free_message(purchases);
+
+  // The durable cache answers the same list, and there is no next page.
+  session.request(optest::spec("ovr_IAP_GetViewerPurchasesDurableCache"));
+  const auto cached = optest::wait_pop(session);
+  CHECK(session.get(cached, "ovr_Message_IsError") == 0);
+  CHECK(session.get(session.get(cached, "ovr_Message_GetPurchaseArray"),
+                    "ovr_PurchaseArray_GetSize") == 2);
+  session.free_message(cached);
+  session.request(optest::spec("ovr_IAP_GetNextPurchaseArrayPage"));
+  const auto next = optest::wait_pop(session);
+  CHECK(session.get(next, "ovr_Message_IsError") == 0);
+  CHECK(session.get(session.get(next, "ovr_Message_GetPurchaseArray"),
+                    "ovr_PurchaseArray_GetSize") == 0);
+  session.free_message(next);
+  CHECK(arena.live == 0);
+}
+
 TEST_CASE("Platform enum ToString and FromString use the SDK's names") {
   optest::Arena arena;
   Session session(optest::app(), std::make_shared<optest::FakeProvider>(), arena.memory());

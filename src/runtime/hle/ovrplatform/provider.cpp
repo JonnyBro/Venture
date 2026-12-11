@@ -37,7 +37,8 @@ constexpr std::string_view kLocalDisplayName = "Offline Player";
 
 class Offline final : public Provider {
  public:
-  explicit Offline(AppIdentity app) : app_(std::move(app)) {}
+  explicit Offline(AppIdentity app, std::vector<CatalogAddon> catalog = {})
+      : app_(std::move(app)), catalog_(std::move(catalog)) {}
   Error prepare() override { return {}; }
   void declare_app_id(std::string_view id) override { app_.app_id = std::string(id); }
   Result entitlement(std::stop_token) override { return {}; }
@@ -51,6 +52,33 @@ class Offline final : public Provider {
   // A local heartbeat: nothing is sent, but presence updates complete and the
   // game keeps calling them normally.
   Result heartbeat(std::string_view, std::stop_token) override { return {{}, {}, "3600"}; }
+  // Offline mode owns every add-on the install's catalog lists: each answers
+  // as a durable, unexpired purchase, so games unlock their DLC without Meta.
+  // The whole list is one page; there is no next page. Store offers (names and
+  // prices) exist only on Meta's servers and stay an empty, successful list.
+  Model purchase_array() const {
+    Model array{"PurchaseArray"};
+    const auto grant = std::chrono::duration_cast<std::chrono::seconds>(
+                           std::chrono::system_clock::now().time_since_epoch())
+                           .count();
+    for (const auto &addon : catalog_) {
+      std::uint64_t numeric = 0;
+      if (!addon.iap_id.empty())
+        std::from_chars(addon.iap_id.data(),
+                        addon.iap_id.data() + addon.iap_id.size(), numeric);
+      array.elements.push_back({"Purchase",
+                                {{"PurchaseID", numeric},
+                                 {"PurchaseStrID", addon.iap_id.empty() ? addon.sku : addon.iap_id},
+                                 {"GrantTime", std::uint64_t(grant)},
+                                 {"ExpirationTime", std::uint64_t(0)},
+                                 {"DeveloperPayload", std::string()},
+                                 {"ReportingId", std::string()},
+                                 {"SKU", addon.sku},
+                                 // DURABLE, as OVR_IAP.h's purchase types number them.
+                                 {"Type", std::int32_t(1)}}});
+    }
+    return array;
+  }
   Result service(std::string_view name, const RequestArgs& args,
                  std::stop_token) override {
     if (args.error) return {args.error};
@@ -71,19 +99,22 @@ class Offline final : public Provider {
       r.model = {"UserAccountAgeCategory", {{"AgeCategory", std::int32_t(3)}}};
       return r;
     }
-    // No purchases can be read offline. An empty, successful list lets games
-    // start; paid add-ons stay unavailable until the game runs with Meta.
+    // The install's catalog add-ons answer as owned and unlocked; with an
+    // empty catalog the list stays empty and successful, so games still start.
     if (name == "ovr_IAP_GetViewerPurchases" ||
-        name == "ovr_IAP_GetViewerPurchasesDurableCache" ||
-        name == "ovr_IAP_GetNextPurchaseArrayPage") {
+        name == "ovr_IAP_GetViewerPurchasesDurableCache") {
       Result r;
-      r.model = {"PurchaseArray"};
+      r.model = purchase_array();
       return r;
     }
-    if (name == "ovr_IAP_GetProductsBySKU" ||
+    if (name == "ovr_IAP_GetNextPurchaseArrayPage" ||
+        name == "ovr_IAP_GetProductsBySKU" ||
         name == "ovr_IAP_GetNextProductArrayPage") {
+      // One page holds the whole list, so there is no next page; offers need
+      // Meta's servers and answer empty.
       Result r;
-      r.model = {"ProductArray"};
+      r.model = name == "ovr_IAP_GetNextPurchaseArrayPage" ? Model{"PurchaseArray"}
+                                                           : Model{"ProductArray"};
       return r;
     }
     if (name == "ovr_IAP_ConsumePurchase") return {};
@@ -96,6 +127,7 @@ class Offline final : public Provider {
 
  private:
   AppIdentity app_;
+  std::vector<CatalogAddon> catalog_;
 };
 
 class OwnedLibrary final : public Provider {
@@ -663,8 +695,9 @@ std::shared_ptr<Provider> owned_library_provider(
   return owned_library_provider(std::move(app), LaunchCredentials{store, store},
                                 std::move(http));
 }
-std::shared_ptr<Provider> offline_provider(AppIdentity app) {
-  return std::make_shared<Offline>(std::move(app));
+std::shared_ptr<Provider> offline_provider(AppIdentity app,
+                                           std::vector<CatalogAddon> catalog) {
+  return std::make_shared<Offline>(std::move(app), std::move(catalog));
 }
 std::shared_ptr<Provider> owned_library_provider(
     AppIdentity app, LaunchCredentials stores,

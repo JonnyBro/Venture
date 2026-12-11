@@ -1435,6 +1435,10 @@ std::vector<meta::Addon> Core::addons(std::string_view app) const {
   for (auto &addon : result) {
     if (addon.name.empty())
       addon.name = addon.sku;
+    // Offline mode cannot re-check ownership with Meta: every add-on the
+    // install's catalog lists counts as owned, as the game itself is told.
+    if (options_.offline)
+      addon.owned = true;
     try {
       addon.installed =
           install && library::addon_installed(*install, addon.sku);
@@ -1930,10 +1934,17 @@ void Core::launch_game(std::string_view id, std::string_view requested,
           if (options_.smoke_seconds)
             args.insert(args.end(), {"--run-seconds",
                                      std::to_string(options_.smoke_seconds)});
-          std::map<std::string, PipeChannel::Handler, std::less<>> routes{
-              {"asset.", download::asset_launcher_handler(
-                             *downloads_, data_, root,
-                             install.directory, key)}};
+          std::map<std::string, PipeChannel::Handler, std::less<>> routes;
+          if (offline)
+            // Offline mode never fetches from Meta: installed add-ons run, and
+            // any request for more answers as unavailable, as when the game
+            // starts without the launcher's download service.
+            routes.emplace(
+                "asset.", [](const Json&) { return Json{{"ok", false}}; });
+          else
+            routes.emplace(
+                "asset.", download::asset_launcher_handler(
+                              *downloads_, data_, root, install.directory, key));
           // The settings this game launches with (debug reports list them too),
           // and where the runtime reports the controller it sees for the Controls
           // page. Smoke and automation runs open no mirror window.

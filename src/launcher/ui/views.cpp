@@ -592,31 +592,46 @@ void App::draw_sidebar() {
     ImGui::PopID();
   }
 
-  // Account pinned to the bottom; opens the accounts page.
+  // Account pinned to the bottom; opens the accounts page. Offline mode has
+  // no account to open: the block turns into a plain, unclickable label.
   float block_h = s(60);
   ImGui::SetCursorPosY(std::max(ImGui::GetCursorPosY() + s(20), win_h - block_h - s(18)));
   {
     ImVec2 p = ImGui::GetCursorScreenPos();
     float w = ImGui::GetContentRegionAvail().x, h = block_h;
-    if (ImGui::InvisibleButton("##account", {w, h})) page_ = 3;
-    bool hovered = ImGui::IsItemHovered();
-    if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-    float t = anim(ImGui::GetID("account-hover"), hovered || page_ == 3 ? 1.f : 0.f, 20);
+    const bool offline = options_.offline;
+    bool hovered = false;
+    if (offline) {
+      // A plain label, but the pinned block still needs an item behind it:
+      // ImGui 1.92 asserts when the last call before EndChild() is a
+      // SetCursorPos() that would grow the window bounds without an item.
+      ImGui::Dummy({w, h});
+    } else {
+      if (ImGui::InvisibleButton("##account", {w, h})) page_ = 3;
+      hovered = ImGui::IsItemHovered();
+      if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+    }
+    float t = anim(ImGui::GetID("account-hover"), hovered || (!offline && page_ == 3) ? 1.f : 0.f, 20);
     dl->AddRectFilled(p, {p.x + w, p.y + h}, color::alpha(color::surface, t), s(14));
     ImVec2 c{p.x + s(28), p.y + h * 0.5f};
     const AccountView* current = session_ ? account(account_key_) : nullptr;
     AccountView fallback{account_key_, session_ ? session_->alias : "", session_ ? session_->display_name : ""};
-    const AccountView* shown = current ? current : session_ ? &fallback : nullptr;
+    const AccountView* shown = offline ? nullptr
+                              : current ? current
+                              : session_ ? &fallback : nullptr;
     avatar(dl, c, s(17), shown, false, kSmall);
     float tx = p.x + s(56);
-    std::string name = shown ? account_name(*shown) : tr("Sign in");
+    // i18n: Offline mode retires the sign-in entry point; both lines stay
+    // short enough for the sidebar without ellipsis.
+    std::string name = offline ? tr("Offline mode")
+                     : shown ? account_name(*shown) : tr("Sign in");
     draw_text(dl, fonts().semibold, kSmall + 1, {std::round(tx), text_y(fonts().semibold, kSmall + 1, c.y - s(9))},
               color::text, ellipsize(fonts().semibold, kSmall + 1, name, w - s(64)));
     // i18n: Under the account name at the bottom of the sidebar.
-    std::string state = !session_          ? tr("Connect your Meta account")
-                        : options_.offline ? tr("Offline")
+    std::string state = offline ? tr("No account needed")
+                        : !session_ ? tr("Connect your Meta account")
                         : accounts_.size() > 1 ? trn("{0} account", "{0} accounts", accounts_.size())
-                                               : tr("Meta account");
+                        : tr("Meta account");
     draw_text(dl, fonts().regular, kSmall - 0.5f, {std::round(tx), text_y(fonts().regular, kSmall - 0.5f, c.y + s(9))},
               color::text2, ellipsize(fonts().regular, kSmall - 0.5f, state, w - s(64)));
   }
@@ -750,7 +765,8 @@ void App::draw_library() {
       ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - bw) * 0.5f + ImGui::GetCursorPosX());
       if (button("Refresh library", 0, Tone::primary, {bw, s(44)})) refresh();
     }
-    if (!session_ && !refreshing_ && search_.empty()) {
+    // Offline mode has no Meta login entry point, here or in the sidebar.
+    if (!session_ && !options_.offline && !refreshing_ && search_.empty()) {
       gap(22);
       float bw = s(200);
       ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - bw) * 0.5f + ImGui::GetCursorPosX());

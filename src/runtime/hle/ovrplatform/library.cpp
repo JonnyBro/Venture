@@ -1,4 +1,5 @@
 #include "common/log.h"
+#include "common/meta/store.h"
 #include "common/paths.h"
 #include "core/address_space.h"
 #include "core/linker.h"
@@ -7,6 +8,7 @@
 #include "hle/ovrplatform/broker.h"
 #include "hle/ovrplatform/hle.h"
 #include "hle/ovrplatform/progression.h"
+#include <set>
 
 namespace venture::ovrplatform {
 void register_a32_adapters(std::span<const Export> extra);
@@ -19,8 +21,24 @@ std::unique_ptr<Session> make_runtime_session(
   auto http = meta_http_transport();
   const bool offline = process_config().platform_offline ||
                        process_config().account_key == "local";
+  // Offline mode owns the install's own catalog: its add-ons answer as
+  // purchased to the game's purchase queries, and the asset service lists
+  // them without a Meta read. A plan the runtime cannot read leaves both
+  // answers empty, as before.
+  std::vector<CatalogAddon> catalog;
+  std::set<std::string> owned;
+  if (offline && !install.empty())
+    try {
+      auto plan = meta::parse_plan(paths::read_json(install / "plan.json"));
+      for (const auto& file : plan.files) {
+        if (file.sku.empty() || !owned.insert(file.sku).second)
+          continue;
+        catalog.push_back({file.sku, file.iap_id});
+      }
+    } catch (...) {
+    }
   auto provider = offline
-      ? offline_provider(app)
+      ? offline_provider(app, std::move(catalog))
       : channel
             ? brokered_provider(app, process_config().account_key, channel, http)
             : owned_library_provider(
@@ -35,10 +53,18 @@ std::unique_ptr<Session> make_runtime_session(
   if (!install.empty()) {
     auto state = paths::data_dir() / "accounts" / process_config().account_key /
                  "platform" / app.app_id / "language.json";
+    // Offline: every catalogued add-on counts as owned, so the game's asset
+    // list keeps its DLC, and no Meta read happens; an unreadable plan keeps
+    // gated content hidden, as a failed online read would. Online this reads
+    // the account's real purchases.
+    AssetOwnershipReader ownership =
+        offline
+            ? [owned](std::stop_token) { return AssetOwnership{Error{}, owned}; }
+            : asset_ownership_reader(provider, http);
     register_asset_handlers(
         *session, std::make_shared<AssetService>(
                       app, install, process_config().guest_obb_dir(),
-                      asset_ownership_reader(provider, http), channel, state,
+                      std::move(ownership), channel, state,
                       process_config().obb_dir));
   }
   return session;
