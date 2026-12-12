@@ -21,6 +21,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <utility>
 namespace venture::hle::libc {
 namespace {
 std::string& local_error() { return thread_lifetime::local<std::string, struct DlLocalError>(); }

@@ -2,6 +2,7 @@
 #include "core/session_timeline.h"
 #include "core/xr_call_trace.h"
 #include <atomic>
+#include <utility>
 #include "xr/haptic_sequence.h"
 #include "xr/haptic_output.h"
 #include "xr/menu_chord.h"
