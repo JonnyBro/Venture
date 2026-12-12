@@ -297,8 +297,6 @@ void description(std::string_view raw, float width) {
 constexpr const char* kDiscord = "https://discord.gg/Ey9hHszvwa";
 // Donations, also linked from the README and the website.
 constexpr const char* kDonate = "https://ko-fi.com/Villagers654";
-// Ko-fi's coral, for the heart under the pointer.
-constexpr ImU32 kDonateHeart = IM_COL32(255, 94, 91, 255);
 
 // A modal dialog in the house style; returns true while open. Every dialog is
 // an optional icon, a title, a short message, optional rows or a progress bar
@@ -987,47 +985,17 @@ void App::draw_sidebar() {
     ImGui::PopID();
   }
 
-  // Account pinned to the bottom; above it, past a hairline rule, Donate.
-  const float block_h = s(56), row_h = s(40);
+  // Account pinned to the bottom, past a hairline rule.
+  const float block_h = s(56);
   // The account row ends at the window's bottom edge: nothing below it.
   const float block_bottom = win_h;
-  const float bottom_y =
-      std::max(ImGui::GetCursorPosY() + s(16), std::round(block_bottom - block_h - s(4) - row_h - s(10)));
+  const float bottom_y = std::max(ImGui::GetCursorPosY() + s(16), std::round(block_bottom - block_h - s(4) - s(10)));
   {
     ImGui::SetCursorPosY(bottom_y);
     ImVec2 r = ImGui::GetCursorScreenPos();
     hline(dl, std::round(r.x + s(6)), std::round(r.x + ImGui::GetContentRegionAvail().x - s(6)), std::round(r.y));
-    ImGui::SetCursorPosY(bottom_y + s(10));
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    float w = ImGui::GetContentRegionAvail().x, h = row_h;
-    if (ImGui::InvisibleButton("##donate", {w, h})) action([] { open_url(kDonate); });
-    bool hovered = ImGui::IsItemHovered();
-    if (hovered) {
-      ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-      // i18n: Tooltip of the Donate row at the bottom of the sidebar.
-      tooltip(tr("Donate on Ko-fi"), TooltipSide::right);
-    }
-    float t = anim(ImGui::GetID("donate-hover"), hovered ? 1.f : 0.f, 22);
-    if (t > 0.01f) dl->AddRectFilled(p, {p.x + w, p.y + h}, color::alpha(color::surface, t), h * 0.5f);
-    ImU32 fg = color::mix(color::text2, color::text, t);
-    float m = std::round(s(17));
-    // On the avatar's centre below, a pixel left of it at 100%: the outlined
-    // heart reads right of centre beside the filled avatar at its true centre.
-    ImVec2 c{p.x + icon_offset - s(1), std::round(p.y + h * 0.5f)};
-    if (SDL_Texture* mark = heart(int(m), true))
-      draw_image(dl, ImTextureID(reinterpret_cast<uintptr_t>(mark)), {c.x - m * 0.5f, c.y - m * 0.5f},
-                 {c.x + m * 0.5f, c.y + m * 0.5f}, {0, 0}, {1, 1}, color::mix(fg, kDonateHeart, t));
-    if (text_alpha > 0.02f) {
-      // i18n: Row at the bottom of the sidebar that opens the Ko-fi donation page.
-      const char* label = tr("Donate");
-      const float tx = std::round(p.x + s(46));
-      const float avail_text = std::max(0.f, p.x + w - tx - s(10));
-      if (avail_text > s(8))
-        draw_text(dl, fonts().semibold, kBody, {tx, text_y(fonts().semibold, kBody, p.y, h)},
-                  color::alpha(fg, text_alpha), ellipsize(fonts().semibold, kBody, label, avail_text));
-    }
   }
-  ImGui::SetCursorPosY(bottom_y + s(10) + row_h + s(4));
+  ImGui::SetCursorPosY(bottom_y + s(10));
   {
     ImVec2 p = ImGui::GetCursorScreenPos();
     float w = ImGui::GetContentRegionAvail().x, h = block_h;
