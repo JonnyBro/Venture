@@ -17,8 +17,12 @@ if(TARGET venture AND TARGET venture-runtime)
   set(venture_package_command "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/package_release.py"
     --build "${CMAKE_BINARY_DIR}" --output "${PROJECT_SOURCE_DIR}/dist/${venture_package_name}"
     --angle "${VENTURE_ANGLE_ROOT}" --strip "${CMAKE_STRIP}" ${venture_import_tools})
+  set(venture_package_targets venture venture-runtime)
+  if(TARGET venture-cli)
+    list(APPEND venture_package_targets venture-cli)
+  endif()
   add_custom_target(package-release COMMAND ${venture_package_command}
-    DEPENDS venture venture-runtime VERBATIM)
+    DEPENDS ${venture_package_targets} VERBATIM)
   if(WIN32)
     # Venture-windows64.zip and -setup.exe from the layout (docs/WINDOWS_RELEASE.md).
     add_custom_target(package-windows COMMAND "${Python3_EXECUTABLE}"
