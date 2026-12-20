@@ -54,6 +54,12 @@ struct ProcessConfig {
   std::string account_key = "local";
   std::filesystem::path guest_cache_dir;
   bool platform_leaderboard_writes = true; // per-launch opt-out, owner-authorized by default
+  // Offline mode (launcher setting or --offline): games get a local Platform
+  // identity and never contact Meta. Saves stay in the account's folder.
+  bool platform_offline = false;
+  // --block-network: the game's own sockets, DNS and Java networking reach
+  // only this PC (loopback). Set with offline mode by the launcher.
+  bool guest_network_blocked = false;
   bool embedded_java_scripts = false; // tooling agent needed only for prepared Java loaders
   bool has_code = true; // classes.dex present; a native-only APK (hasCode="false") has none
   // The launch activity is a 2D panel (manifest_launches_2d); VENTURE_ANDROID_2D=0/1 overrides.
