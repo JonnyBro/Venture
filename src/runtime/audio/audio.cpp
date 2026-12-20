@@ -1,8 +1,9 @@
-#include "common/environment.h"
+// linux_errno.h names must be used before any header pulls in the host <errno.h> macros.
 #include "core/linux_errno.h"
 namespace {
 constexpr int interrupted_wait = -venture::linux_errno::EINTR;
 }
+#include "common/environment.h"
 #include "common/paths.h"
 #include <algorithm>
 #include <bit>

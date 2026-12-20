@@ -23,6 +23,7 @@
 #include <condition_variable>
 #include <stb_image.h>
 #include <stb_image_write.h>
+#include <utility>
 #pragma clang diagnostic ignored "-Wc23-extensions"
 namespace venture::launcher::art {
 namespace {
