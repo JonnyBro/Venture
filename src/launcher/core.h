@@ -267,6 +267,10 @@ protected:
   bool newer_build_available(std::string_view id) const;
   void set_show_hidden(bool show);
   void set_installed_only(bool installed_only);
+  // Saves the offline-mode choice and applies it to this run too (--offline
+  // still forces it on).
+  void set_offline_mode(bool enabled);
+  void set_block_game_network(bool enabled);
   struct LaunchRequest {
     std::string target, account;
     LaunchDetails details;
@@ -287,6 +291,7 @@ protected:
   static Json request_launch(const std::shared_ptr<LaunchQueue>&, const std::string&, const Json&);
   void launch_game(std::string_view, std::string_view, const LaunchDetails&,
                    std::shared_ptr<LaunchRequest> = {});
+  bool offline_forced_ = false;  // --offline: this run stays offline
   // The download size of the Android 2D component when the installed game `id` is a
   // 2D app and this copy gets that component on demand but has not yet
   // (common/layoutlib_component.h); nullopt when it can start now.
