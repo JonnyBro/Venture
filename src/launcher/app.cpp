@@ -126,6 +126,8 @@ App::App(Options options) : Core(std::move(options)) {
   settings_cache_ = paths::utf8(settings_.cache);
   settings_adb_ = paths::utf8(settings_.adb);
   settings_key_hex_ = settings_.key_color;
+  settings_offline_id_ = settings_.offline_user_id;
+  settings_offline_name_ = settings_.offline_user_name;
   prefer_native_video_driver();
 #if defined(__linux__) && !defined(__ANDROID__)
   // A gamepad moves through the launcher like the keyboard (SteamOS's game
