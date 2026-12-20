@@ -1110,22 +1110,31 @@ void App::draw_sidebar(const std::vector<download::Job>& jobs) {
   {
     ImVec2 p = ImGui::GetCursorScreenPos();
     float w = ImGui::GetContentRegionAvail().x, h = block_h;
+    // Offline mode has no account to open: the block is a plain, unclickable label.
+    const bool offline = options_.offline;
     const AccountView* current = session_ ? account(account_key_) : nullptr;
     AccountView fallback{account_key_, session_ ? session_->alias : "", session_ ? session_->display_name : ""};
-    const AccountView* shown = current ? current : session_ ? &fallback : nullptr;
-    std::string name = shown ? account_name(*shown) : tr("Sign in");
+    const AccountView* shown = offline ? nullptr : current ? current : session_ ? &fallback : nullptr;
+    // i18n: Offline mode retires the sign-in entry point; both lines stay
+    // short enough for the sidebar without ellipsis.
+    std::string name = offline ? tr("Offline mode") : shown ? account_name(*shown) : tr("Sign in");
     // i18n: Under the account name at the bottom of the sidebar.
-    std::string state = !session_          ? tr("Connect your Meta account")
-                        : options_.offline ? tr("Offline")
+    std::string state = offline ? tr("No account needed")
+                        : !session_ ? tr("Connect your Meta account")
                         : accounts_.size() > 1 ? trn("{0} account", "{0} accounts", accounts_.size())
                                                : tr("Meta account");
-    if (ImGui::InvisibleButton("##account", {w, h})) page_ = 3;
-    bool hovered = ImGui::IsItemHovered();
-    if (hovered) {
-      ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-      if (collapsed) tooltip(name + "\n" + state, TooltipSide::right);
+    bool hovered = false;
+    if (offline) {
+      // ImGui 1.92 asserts when the last call before EndChild() is a SetCursorPos()
+      // that would grow the window bounds without an item.
+      ImGui::Dummy({w, h});
+    } else {
+      if (ImGui::InvisibleButton("##account", {w, h})) page_ = 3;
+      hovered = ImGui::IsItemHovered();
+      if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     }
-    const bool active_page = page_ == 3;
+    if (collapsed && ImGui::IsItemHovered()) tooltip(name + "\n" + state, TooltipSide::right);
+    const bool active_page = !offline && page_ == 3;
     float hov_t = anim(ImGui::GetID("account-hover"), hovered ? 1.f : 0.f, 22);
     float sel_t = anim(ImGui::GetID("account-sel"), active_page ? 1.f : 0.f, 20);
     // Expanded: subtle rounded surface row; collapsed: crisp white circular outline around the avatar.
@@ -1137,7 +1146,7 @@ void App::draw_sidebar(const std::vector<download::Job>& jobs) {
     const float ring_a = std::max(sel_t, hov_t * 0.65f * (1.f - expand));
     if (ring_a > 0.01f)
       dl->AddCircle(c, av_r + s(3), color::alpha(color::selected, ring_a), 0, s(2));
-    if (session_) {
+    if (session_ && !offline) {
       const ImU32 dot_col = (current && current->needs_reauth) ? color::warning
                             : options_.offline                 ? color::text3
                                                                : color::positive;
@@ -1413,7 +1422,8 @@ void App::draw_library(const std::vector<download::Job>& jobs) {
       ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - bw) * 0.5f + ImGui::GetCursorPosX());
       if (button(tr("Refresh library"), 0, Tone::primary, {bw, s(44)})) refresh();
     }
-    if (!session_ && !refreshing_ && search_.empty()) {
+    // Offline mode has no Meta login entry point, here or in the sidebar.
+    if (!session_ && !options_.offline && !refreshing_ && search_.empty()) {
       gap(22);
       float bw = s(200);
       ImGui::SetCursorPosX((ImGui::GetContentRegionAvail().x - bw) * 0.5f + ImGui::GetCursorPosX());
@@ -3242,6 +3252,18 @@ void App::draw_downloads(const std::vector<download::Job>& jobs) {
   end_card();
 }
 
+namespace {
+// The offline profile's nickname: empty (keep the default) or 1 to 64 printable
+// ASCII characters, matching what the runtime's offline provider accepts.
+bool valid_offline_name(const std::string &s) {
+  if (s.empty()) return true;
+  if (s.size() > 64) return false;
+  for (unsigned char c : s)
+    if (c < 0x20 || c > 0x7e) return false;
+  return true;
+}
+}  // namespace
+
 // ---------------------------------------------------------------------------
 // Changes apply as they are made; text fields save when editing ends.
 void App::draw_settings() {
@@ -3368,6 +3390,72 @@ void App::draw_settings() {
         restart_steam();
     });
   }
+  ImGui::Dummy({0, 0});  // the last row keeps its bottom padding
+  end_card();
+  gap(20);
+
+  // i18n: Settings card heading: the offline mode's local profile and DLC rules.
+  heading(tr("Offline mode"));
+  // --smoke-view settings-offline scrolls the card into view for screenshots.
+  if (options_.smoke_view == "settings-offline") ImGui::SetScrollHereY(0.0f);
+  begin_card("offline", w, {22, 2});
+  setting_row(tr("Offline mode"),
+              tr("Runs installed games with a local profile, without signing in to Meta. Downloads, the library "
+                 "refresh and online features need it off."),
+              s(44), s(24), [&] {
+                if (toggle("offline-mode", &settings_.offline_mode))
+                  action([this, enabled = settings_.offline_mode] { set_offline_mode(enabled); });
+              });
+  divider();
+  setting_row(tr("Block the game's network"),
+              tr("In offline mode, games reach only this PC. Without internet they stop waiting on connection "
+                 "timeouts; their own online play stays off."),
+              s(44), s(24), [&] {
+                if (toggle("offline-block-network", &settings_.block_game_network))
+                  action([this, enabled = settings_.block_game_network] { set_block_game_network(enabled); });
+              });
+  divider();
+  // The local profile's name. Empty keeps the default; otherwise 1 to 64
+  // printable characters. The runtime re-checks and falls back on its own.
+  setting_row(tr("Offline nickname"),
+              tr("The name offline games see. Empty keeps the default."), field_w, s(38), [&] {
+                if (text_field("##offline-name", tr("Empty keeps the default"), &settings_offline_name_, field_w)
+                        .committed) {
+                  if (valid_offline_name(settings_offline_name_))
+                    action([this] {
+                      settings_.offline_user_name = settings_offline_name_;
+                      save_settings();
+                    });
+                  else {
+                    settings_offline_name_ = settings_.offline_user_name;
+                    notice_ = tr("The nickname must be 1 to 64 printable characters.");
+                  }
+                }
+              });
+  divider();
+  // The local profile's numeric id. Empty keeps the default; otherwise digits
+  // only, up to 20, no leading zero. The runtime re-checks and falls back.
+  setting_row(tr("User ID"), tr("The numeric ID offline games see. Empty keeps the default."), field_w, s(38), [&] {
+    if (text_field("##offline-id", tr("Empty keeps the default"), &settings_offline_id_, field_w).committed) {
+      const auto &id = settings_offline_id_;
+      if (id.empty() || (digits(id, 1, 20) && id.front() != '0'))
+        action([this] {
+          settings_.offline_user_id = settings_offline_id_;
+          save_settings();
+        });
+      else {
+        settings_offline_id_ = settings_.offline_user_id;
+        notice_ = tr("The user ID must be digits only, up to 20, without a leading zero.");
+      }
+    }
+  });
+  divider();
+  setting_row(tr("Own all DLC"),
+              tr("Offline mode answers the install's add-ons as purchased. Off leaves them unowned, as an install "
+                 "with no DLC would."),
+              s(44), s(24), [&] {
+                if (toggle("offline-own-dlcs", &settings_.offline_own_dlcs)) action([&] { save_settings(); });
+              });
   ImGui::Dummy({0, 0});  // the last row keeps its bottom padding
   end_card();
   gap(20);
@@ -5879,7 +5967,7 @@ void App::draw_cancel_download() {
   }
 }
 
-// Once per start: Flatpak updates itself, and offline or direct launches ask no one.
+// Once per start, in offline mode too; Flatpak updates itself, and --offline or direct launches ask no one.
 void App::check_update() {
   if (update_checked_ || !worker_) return;
   update_checked_ = true;
@@ -5890,7 +5978,7 @@ void App::check_update() {
       update::finish_folder_update(paths::executable().parent_path());
       return [] {};
     });
-  if (!settings_.check_updates || options_.offline || options_.launch_requested ||
+  if (!settings_.check_updates || offline_forced_ || options_.launch_requested ||
       venture::environment::getenv("FLATPAK_ID"))
     return;
   const auto channel = settings_.experimental_updates ? update::Channel::experimental : update::Channel::stable;

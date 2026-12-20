@@ -1045,6 +1045,11 @@ Settings Settings::load(const fs::path &data) {
       if (value == 0 || value == 1 || value == 7) s.save_backup_days[name] = value.get<int>();
   s.show_hidden = field(j, "showHiddenGames") == true;
   s.installed_only = field(j, "libraryInstalledOnly") == true;
+  s.offline_mode = field(j, "offlineMode") == true;
+  s.block_game_network = field(j, "offlineBlockGameNetwork") == true;
+  s.offline_user_id = str(j, "offlineUserId");
+  s.offline_user_name = str(j, "offlineUserName");
+  s.offline_own_dlcs = field(j, "offlineOwnDlcs") != false;
   s.sidebar_collapsed = field(j, "sidebarCollapsed") == true;
   return s;
 }
@@ -1083,6 +1088,11 @@ void Settings::save(const fs::path &data) const {
          {"saveBackupDays", save_backup_days},
          {"showHiddenGames", show_hidden},
          {"libraryInstalledOnly", installed_only},
+         {"offlineMode", offline_mode},
+         {"offlineBlockGameNetwork", block_game_network},
+         {"offlineUserId", offline_user_id},
+         {"offlineUserName", offline_user_name},
+         {"offlineOwnDlcs", offline_own_dlcs},
          {"sidebarCollapsed", sidebar_collapsed}};
   {
     Json games = Json::object();
