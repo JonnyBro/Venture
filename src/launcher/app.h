@@ -134,7 +134,11 @@ private:
     struct SavePicker {
       std::vector<size_t> order;
       std::vector<const char *> names;
-      int selected = 0;
+      int selected;
+      // Explicit, not "int selected = 0": clang 23's is_constructible
+      // misjudges the implicit default constructor in this nested position,
+      // which rejects optional::emplace() in the Import page. Same behavior.
+      SavePicker() : selected(0) {}
     };
     std::optional<SavePicker> saves;
     float last_scroll = 0;
