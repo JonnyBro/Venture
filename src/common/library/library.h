@@ -159,6 +159,20 @@ struct Settings {
   bool show_hidden = false;
   // The library shows installed games only (its "Installed" filter); remembered.
   bool installed_only = false;
+  // Runs installed games with a local Platform identity and makes no Meta
+  // requests (Settings > Library). Downloads and online features need it off.
+  bool offline_mode = false;
+  // In offline mode the game's own network is blocked too (--block-network):
+  // games without internet fail fast instead of waiting on timeouts.
+  bool block_game_network = false;
+  // The local profile offline mode gives games (Settings > Offline mode). An
+  // empty id or name keeps the runtime's defaults. The id is a nonzero number
+  // of digits; the name is 1 to 64 printable characters. The launcher validates
+  // both before saving, and the runtime re-checks and falls back on its own.
+  std::string offline_user_id;
+  std::string offline_user_name;
+  // Whether offline mode answers the install's catalog add-ons as owned.
+  bool offline_own_dlcs = true;
   // The launcher's left navigation sidebar collapsed to an icon rail; remembered.
   bool sidebar_collapsed = false;
   // Whether the library lists `id`: not hidden, or hidden ones are shown.

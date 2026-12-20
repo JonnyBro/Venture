@@ -81,6 +81,9 @@ private:
   // Settings > Runtime color key: the hex field's text, and Custom chosen
   // although the color matches a preset.
   std::string settings_key_hex_;
+  // Settings > Offline mode: the identity fields' text while edited, kept apart
+  // from settings_ so an invalid entry is reverted instead of saved.
+  std::string settings_offline_id_, settings_offline_name_;
   bool key_custom_ = false;
   std::string toast_;         // notice_ as currently shown
   double toast_since_ = 0;    // ImGui time it appeared

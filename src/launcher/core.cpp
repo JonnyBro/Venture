@@ -108,6 +108,10 @@ Core::Core(Options options)
       settings_.experimental_updates = adopted.experimental_updates;
     }
   }
+  // Offline mode is the saved form of --offline: no Meta request starts, and
+  // games launch with a local Platform identity.
+  offline_forced_ = options_.offline;
+  options_.offline = offline_forced_ || settings_.offline_mode;
   log::set_level(static_cast<log::Level>(settings_.log_level));
   i18n::set_language(options_.language.empty() ? settings_.interface_language : options_.language);
   log::info("launcher", "Interface language: {}", i18n::language());
@@ -1116,7 +1120,8 @@ void Core::add_owned() {
 }
 void Core::refresh() {
   if (options_.offline) {
-    notice_ = i18n::tr("Offline mode. Restart without --offline to connect to Meta.");
+    notice_ = offline_forced_ ? i18n::tr("Offline mode. Restart without --offline to connect to Meta.")
+                              : i18n::tr("Offline mode. Turn off offline mode in Settings to connect to Meta.");
     return;
   }
   if (refreshing_ || !session_)
@@ -1235,7 +1240,8 @@ void Core::select(std::string id) {
 }
 void Core::sign_in() {
   if (options_.offline) {
-    notice_ = i18n::tr("Sign-in needs a connection. Restart without --offline.");
+    notice_ = offline_forced_ ? i18n::tr("Sign-in needs a connection. Restart without --offline.")
+                              : i18n::tr("Sign-in needs a connection. Turn off offline mode in Settings.");
     return;
   }
   if (signing_in_)
@@ -1488,6 +1494,22 @@ void Core::set_show_hidden(bool show) {
   settings_.show_hidden = show;
   settings_.save(data_);
 }
+void Core::set_offline_mode(bool enabled) {
+  const bool was_offline = options_.offline;
+  settings_.offline_mode = enabled;
+  options_.offline = offline_forced_ || enabled;
+  settings_.save(data_);
+  // Back online: the library, accounts and add-ons were skipped while offline.
+  if (was_offline && !options_.offline) {
+    notice_.clear();
+    if (started_ && session_ && !options_.launch_requested)
+      refresh();
+  }
+}
+void Core::set_block_game_network(bool enabled) {
+  settings_.block_game_network = enabled;
+  settings_.save(data_);
+}
 // The library's Installed filter, remembered without a rescan.
 void Core::set_installed_only(bool installed_only) {
   if (installed_only == settings_.installed_only) return;
@@ -1519,6 +1541,10 @@ std::vector<meta::Addon> Core::addons(std::string_view app) const {
   for (auto &addon : result) {
     if (addon.name.empty())
       addon.name = addon.sku;
+    // Offline mode cannot re-check ownership with Meta: every add-on the
+    // install's catalog lists counts as owned, as the game itself is told.
+    if (options_.offline)
+      addon.owned = true;
     try {
       addon.installed =
           install && library::addon_installed(*install, addon.sku);
@@ -1988,7 +2014,9 @@ void Core::launch_game(std::string_view id, std::string_view requested,
         return f.kind == "asset" && !f.id.empty() && f.asset_type.empty();
       });
   std::string catalog_token;
-  if ((!i->plan.launcher_format || no_assets || untyped_assets) && !i->plan.local &&
+  const bool offline = options_.offline;
+  const bool block_network = settings_.block_game_network;
+  if (!offline && (!i->plan.launcher_format || no_assets || untyped_assets) && !i->plan.local &&
       !choice.account_key.empty())
     if (auto owner = vault_.load(choice.account_key))
       catalog_token = owner->access_token;
@@ -2027,8 +2055,8 @@ void Core::launch_game(std::string_view id, std::string_view requested,
   // and the game starts once it is gone.
   auto preparation = stop_preparation();
   worker_->submit([this, install, app_id, key, runtime, root, details, reply,
-                   console, catalog_token, preparation, trial_path,
-                   trial_seconds](std::stop_token stop) -> Worker::Completion {
+                   console, catalog_token, preparation, trial_path, trial_seconds, offline,
+                   block_network](std::stop_token stop) -> Worker::Completion {
     try {
       if (preparation) finish_preparation(*preparation);
       if (reply) {
@@ -2067,16 +2095,32 @@ void Core::launch_game(std::string_view id, std::string_view requested,
       ovrplatform::AppIdentity identity{
           install.plan.app_id, install.plan.package, install.plan.binary_id,
           static_cast<std::int64_t>(std::stoll(install.plan.version_code))};
+      // Offline launches never use Meta credentials. The broker still serves
+      // launch details to the runtime, so it starts as a local (no-account)
+      // one; the game's saves stay in the account's folder.
+      const auto broker_key = offline ? std::string("local") : key;
       auto broker = std::make_shared<ovrplatform::CredentialBroker>(
-          identity, key, ovrplatform::runtime_secret_store(key),
+          identity, broker_key, ovrplatform::runtime_secret_store(broker_key),
           ovrplatform::meta_http_transport());
       auto error = broker->prepare(stop);
       if (error)
         throw std::runtime_error(error.message);
       if (stop.stop_requested())
         throw std::runtime_error(i18n::tr("Game launch cancelled."));
+      bool fell_back = false;
+      if (!offline && broker->meta_unreachable()) {
+        log::warn("launcher", "Meta is unreachable; starting {} in offline mode.", app_id);
+        broker = std::make_shared<ovrplatform::CredentialBroker>(
+            identity, "local", ovrplatform::runtime_secret_store("local"),
+            ovrplatform::meta_http_transport());
+        if ((error = broker->prepare(stop)))
+          throw std::runtime_error(error.message);
+        fell_back = true;
+      }
+      const bool launch_offline = offline || fell_back;
       return [this, install, app_id, key, runtime, root, console, broker,
-              details, reply, catalog = std::move(catalog), trial_path, trial_seconds] {
+              details, reply, fell_back, block_network, offline = launch_offline,
+              catalog = std::move(catalog), trial_path, trial_seconds] {
         launch_pending_.erase(app_id);
         if (reply && !reply->begin()) {
           game_locks_.erase(app_id);
@@ -2125,15 +2169,26 @@ void Core::launch_game(std::string_view id, std::string_view requested,
               "--log",        paths::utf8(r.log),
               "--account",    key,
               "--parent-pid", std::to_string(current_process_id())};
+          if (offline)
+            args.push_back("--offline");
+          if (offline && block_network)
+            args.push_back("--block-network");
           if (console)
             args.push_back("--console");
           if (options_.smoke_seconds)
             args.insert(args.end(), {"--run-seconds",
                                      std::to_string(options_.smoke_seconds)});
-          std::map<std::string, PipeChannel::Handler, std::less<>> routes{
-              {"asset.", download::asset_launcher_handler(
-                             *downloads_, data_, root,
-                             install.directory, key)}};
+          std::map<std::string, PipeChannel::Handler, std::less<>> routes;
+          if (offline)
+            // Offline mode never fetches from Meta: installed add-ons run, and
+            // any request for more answers as unavailable, as when the game
+            // starts without the launcher's download service.
+            routes.emplace(
+                "asset.", [](const Json&) { return Json{{"ok", false}}; });
+          else
+            routes.emplace(
+                "asset.", download::asset_launcher_handler(
+                              *downloads_, data_, root, install.directory, key));
           // The settings this game launches with (debug reports list them too),
           // and where the runtime reports the controller it sees for the Controls
           // page. Smoke and automation runs open no mirror window.
@@ -2148,6 +2203,16 @@ void Core::launch_game(std::string_view id, std::string_view requested,
           if (trial_seconds) {
             environment.push_back({"VENTURE_TRIAL_FILE", trial_path});
             environment.push_back({"VENTURE_TRIAL_SECONDS", std::to_string(trial_seconds)});
+          }
+          // The offline profile's identity and DLC rules (Settings > Offline
+          // mode). Always set while offline, so an inherited value never wins;
+          // the runtime reads these only for an offline launch and falls back
+          // to its defaults for an empty or invalid one.
+          if (offline) {
+            environment.push_back({"VENTURE_OFFLINE_USER_ID", settings_.offline_user_id});
+            environment.push_back({"VENTURE_OFFLINE_USER_ALIAS", settings_.offline_user_name});
+            environment.push_back({"VENTURE_OFFLINE_USER_NAME", settings_.offline_user_name});
+            environment.push_back({"VENTURE_OFFLINE_OWN_DLCS", settings_.offline_own_dlcs ? "1" : "0"});
           }
           const auto removed = own_identity(environment);
           r.process.spawn(runtime, args, r.console, console,
@@ -2167,7 +2232,7 @@ void Core::launch_game(std::string_view id, std::string_view requested,
           r.exit.reset();
           r.tail.clear();
           r.failure.clear();
-          notice_.clear();
+          notice_ = fell_back ? "Meta is unreachable, so the game started in offline mode." : "";
           if (auto entry = game(meta::base_app(app_id))) {
             entry->recent = uint64_t(std::chrono::system_clock::to_time_t(
                 std::chrono::system_clock::now()));
