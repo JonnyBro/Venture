@@ -20,6 +20,7 @@
 #include "common/search.h"
 #include "common/paths.h"
 #include <SDL3/SDL.h>
+#include <utility>
 
 #include <algorithm>
 #include <functional>
