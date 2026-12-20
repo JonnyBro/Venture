@@ -1,7 +1,7 @@
 {
   "domain": "venture",
   "project": "Venture",
-  "bugs": "https://github.com/Villagers654/Venture/issues",
+  "bugs": "https://github.com/JonnyBro/Venture/issues",
   "sources": ["src/launcher"],
   "exclude": ["src/launcher/i18n"],
   "extensions": [".cpp", ".h"],

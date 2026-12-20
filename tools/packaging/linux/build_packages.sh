@@ -81,7 +81,7 @@ do_deb() {
 Package: venture
 Version: $version
 Architecture: $debarch
-Maintainer: Venture developers <https://github.com/Villagers654/Venture/issues>
+Maintainer: Venture developers <https://github.com/JonnyBro/Venture/issues>
 Installed-Size: $(du -sk "$stage" | cut -f1)
 Depends: libc6 (>= 2.35), libgcc-s1
 Recommends: libvulkan1, libwayland-client0, libwayland-egl1, libxkbcommon0, libpipewire-0.3-0 | libpulse0, libsecret-1-0, libfontconfig1
@@ -133,7 +133,7 @@ pkgbase = venture-bin
 	conflicts = venture
 	options = !strip
 	options = !debug
-	source = $base.tar.gz::https://github.com/Villagers654/Venture/releases/download/v$version/$base.tar.gz
+	source = $base.tar.gz::https://github.com/JonnyBro/Venture/releases/download/v$version/$base.tar.gz
 	sha256sums = $sum
 
 pkgname = venture-bin

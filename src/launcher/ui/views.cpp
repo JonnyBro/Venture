@@ -5924,7 +5924,7 @@ void App::check_update() {
       // A check started before the channel changed is dropped.
       if (channel != (settings_.experimental_updates ? update::Channel::experimental : update::Channel::stable) ||
           !update::offered(tag, version_, channel) || version == settings_.dismissed_update ||
-          !url.starts_with("https://github.com/Villagers654/Venture/releases/"))
+          !url.starts_with("https://github.com/JonnyBro/Venture/releases/"))
         return;
       log::info("launcher", "Venture {} is available on the {} channel", version,
                 channel == update::Channel::experimental ? "experimental" : "stable");

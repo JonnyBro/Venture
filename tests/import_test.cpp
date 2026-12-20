@@ -1063,7 +1063,7 @@ TEST_CASE("the Android 2D component is found where a build or a release put it, 
   const std::string sum(64, 'a');
   paths::atomic_write(bin / "layoutlib.json", std::string(R"({"url": "https://example.com/x.zip", "sha256": ")") + sum + R"(", "size": 10})");
   CHECK_FALSE(lc::manifest(bin));
-  paths::atomic_write(bin / "layoutlib.json", std::string(R"({"url": "https://github.com/Villagers654/Venture/releases/download/v1/Venture-layoutlib-windows64.zip", "sha256": ")") + sum + R"(", "size": 10})");
+  paths::atomic_write(bin / "layoutlib.json", std::string(R"({"url": "https://github.com/JonnyBro/Venture/releases/download/v1/Venture-layoutlib-windows64.zip", "sha256": ")") + sum + R"(", "size": 10})");
   const auto m = lc::manifest(bin);
   REQUIRE(m);
   CHECK(lc::folder(data, *m) == data / "components" / "layoutlib-aaaaaaaaaaaaaaaa");
