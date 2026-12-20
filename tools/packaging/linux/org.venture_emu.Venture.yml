@@ -87,11 +87,11 @@ modules:
     sources:
       - type: archive
         only-arches: [x86_64]
-        url: https://github.com/Villagers654/Venture/releases/download/v@VERSION@/Venture-@VERSION@-linux-x86_64.tar.gz
+        url: https://github.com/JonnyBro/Venture/releases/download/v@VERSION@/Venture-@VERSION@-linux-x86_64.tar.gz
         sha256: '@SHA256_x86_64@'
       - type: archive
         only-arches: [aarch64]
-        url: https://github.com/Villagers654/Venture/releases/download/v@VERSION@/Venture-@VERSION@-linux-aarch64.tar.gz
+        url: https://github.com/JonnyBro/Venture/releases/download/v@VERSION@/Venture-@VERSION@-linux-aarch64.tar.gz
         sha256: '@SHA256_aarch64@'
       - type: file
         path: venture-flatpak.sh

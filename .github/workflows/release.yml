@@ -22,8 +22,8 @@ on:
       signing-policy:
         description: SignPath policy for the Windows downloads (test-signing for a trial run, unsigned for none)
         type: choice
-        options: [release-signing, test-signing, unsigned]
-        default: release-signing
+        options: [unsigned, release-signing, test-signing]
+        default: unsigned
 
 permissions:
   contents: read
@@ -34,42 +34,25 @@ concurrency:
 
 jobs:
   windows:
-    if: github.repository == 'Villagers654/Venture'
+    if: github.repository == 'JonnyBro/Venture'
     uses: ./.github/workflows/windows.yml
     with:
       ref: ${{ inputs.tag }}
       test: false
       package: true
-      signing-policy: ${{ inputs.signing-policy != 'unsigned' && (inputs.signing-policy || 'release-signing') || '' }}
+      signing-policy: ${{ inputs.signing-policy != 'unsigned' && inputs.signing-policy || '' }}
     secrets:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
   linux:
-    if: github.repository == 'Villagers654/Venture'
+    if: github.repository == 'JonnyBro/Venture'
     uses: ./.github/workflows/linux.yml
     with:
       ref: ${{ inputs.tag }}
       test: false
       package: true
-  linux-arm64:
-    # The Steam Frame and other arm64 Linux devices (docs/design/native-headsets.md).
-    if: github.repository == 'Villagers654/Venture'
-    uses: ./.github/workflows/linux-arm64.yml
-    with:
-      ref: ${{ inputs.tag }}
-      test: false
-      package: true
-  android:
-    if: github.repository == 'Villagers654/Venture'
-    uses: ./.github/workflows/android.yml
-    with:
-      ref: ${{ inputs.tag }}
-      release: true
-    secrets:
-      VENTURE_APK_KEYSTORE_BASE64: ${{ secrets.VENTURE_APK_KEYSTORE_BASE64 }}
-      VENTURE_APK_KEYSTORE_PASS: ${{ secrets.VENTURE_APK_KEYSTORE_PASS }}
 
   publish:
-    needs: [windows, linux, linux-arm64, android]
+    needs: [windows, linux]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -82,13 +65,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           # Only release packages belong here. SignPath inputs contain unsigned binaries.
-          pattern: '{windows,linux,linux-arm64,venture-android-arm64}'
+          pattern: '{windows,linux}'
           path: assets
           merge-multiple: true
-      # The arm64 Flatpak stays a build artifact of the run but is not released:
-      # it is broken on the Steam Frame, its target, where the arm64 AppImage works.
-      - name: Leave out the arm64 Flatpak
-        run: rm -fv assets/*-linux-aarch64*.flatpak
       - name: Checksums
         working-directory: assets
         run: |
@@ -112,7 +91,7 @@ jobs:
   # Last: drop superseded caches so the next run's toolchain and compiler caches are not evicted.
   cache-cleanup:
     needs: [publish]
-    if: always() && github.repository == 'Villagers654/Venture'
+    if: always() && github.repository == 'JonnyBro/Venture'
     permissions:
       actions: write
       pull-requests: read

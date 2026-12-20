@@ -540,11 +540,11 @@ Response get_meta(std::string_view url, const Fields &headers,
   return memory(url, nullptr, 4 * 1024 * 1024, stop, headers);
 }
 Response get_latest_release(std::stop_token stop) {
-  return memory("https://api.github.com/repos/Villagers654/Venture/releases/latest", nullptr, 1024 * 1024, stop,
+  return memory("https://api.github.com/repos/JonnyBro/Venture/releases/latest", nullptr, 1024 * 1024, stop,
                 {{"Accept", "application/vnd.github+json"}});
 }
 Response get_releases(int page, std::stop_token stop) {
-  return memory("https://api.github.com/repos/Villagers654/Venture/releases?per_page=" +
+  return memory("https://api.github.com/repos/JonnyBro/Venture/releases?per_page=" +
                     std::to_string(kReleasesPerPage) + "&page=" + std::to_string(std::max(1, page)),
                 nullptr, 8 * 1024 * 1024, stop, {{"Accept", "application/vnd.github+json"}});
 }
