@@ -1965,12 +1965,12 @@ TEST_CASE("a HotSpot fatal error report names the native crash like Venture's cr
 TEST_CASE("updates pick this platform's release file and its checksum") {
   using namespace venture::launcher;
   const auto release = Json::parse(R"({"assets": [
-    {"name": "SHA256SUMS", "size": 300, "browser_download_url": "https://github.com/Villagers654/Venture/releases/download/v9/SHA256SUMS"},
-    {"name": "Venture-9-linux-x86_64.AppImage", "size": 7, "browser_download_url": "https://github.com/Villagers654/Venture/releases/download/v9/Venture-9-linux-x86_64.AppImage"},
-    {"name": "Venture-9-linux-aarch64.AppImage", "size": 7, "browser_download_url": "https://github.com/Villagers654/Venture/releases/download/v9/Venture-9-linux-aarch64.AppImage"},
+    {"name": "SHA256SUMS", "size": 300, "browser_download_url": "https://github.com/JonnyBro/Venture/releases/download/v9/SHA256SUMS"},
+    {"name": "Venture-9-linux-x86_64.AppImage", "size": 7, "browser_download_url": "https://github.com/JonnyBro/Venture/releases/download/v9/Venture-9-linux-x86_64.AppImage"},
+    {"name": "Venture-9-linux-aarch64.AppImage", "size": 7, "browser_download_url": "https://github.com/JonnyBro/Venture/releases/download/v9/Venture-9-linux-aarch64.AppImage"},
     {"name": "Venture-windows64-setup.exe", "size": 9, "browser_download_url": "https://evil.example/Venture-windows64-setup.exe"},
-    {"name": "Venture-windows64.zip", "size": 8, "browser_download_url": "https://github.com/Villagers654/Venture/releases/download/v9/Venture-windows64.zip"},
-    {"name": "venture-9-android-arm64.apk", "size": 6, "browser_download_url": "https://github.com/Villagers654/Venture/releases/download/v9/venture-9-android-arm64.apk"}]})");
+    {"name": "Venture-windows64.zip", "size": 8, "browser_download_url": "https://github.com/JonnyBro/Venture/releases/download/v9/Venture-windows64.zip"},
+    {"name": "venture-9-android-arm64.apk", "size": 6, "browser_download_url": "https://github.com/JonnyBro/Venture/releases/download/v9/venture-9-android-arm64.apk"}]})");
   const auto apk = update::pick(release, update::Method::apk);
   REQUIRE(apk);
   CHECK(apk->name == "venture-9-android-arm64.apk");
@@ -2128,7 +2128,7 @@ TEST_CASE("the experimental channel takes the newest non-draft release of a rele
 
 TEST_CASE("pre-release assets are picked for each update method and processor") {
   using namespace venture::launcher;
-  const std::string base = "https://github.com/Villagers654/Venture/releases/download/v0.3.0-alpha.2/";
+  const std::string base = "https://github.com/JonnyBro/Venture/releases/download/v0.3.0-alpha.2/";
   auto asset = [&](std::string name) {
     return Json{{"name", name}, {"size", 5}, {"browser_download_url", base + name}};
   };
@@ -2158,7 +2158,7 @@ TEST_CASE("pre-release assets are picked for each update method and processor") 
 
 TEST_CASE("a folder update replaces the launcher and removes obsolete files at the next start") {
   using namespace venture::launcher;
-  const std::string base = "https://github.com/Villagers654/Venture/releases/download/v0.3.0-alpha.19/";
+  const std::string base = "https://github.com/JonnyBro/Venture/releases/download/v0.3.0-alpha.19/";
   const Json release{{"assets", Json::array({Json{{"name", "Venture-windows64.zip"}, {"size", 5},
                                                   {"browser_download_url", base + "Venture-windows64.zip"}}})}};
 #ifdef _WIN32
