@@ -29,6 +29,16 @@ on:
     secrets:
       SIGNPATH_API_TOKEN:
         required: false
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Run tests
+        type: boolean
+        default: true
+      package:
+        description: Package the release
+        type: boolean
+        default: true
 
 permissions:
   contents: read

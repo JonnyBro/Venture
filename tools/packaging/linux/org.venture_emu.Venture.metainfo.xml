@@ -10,7 +10,7 @@
   </description>
   <launchable type="desktop-id">org.venture_emu.Venture.desktop</launchable>
   <url type="homepage">https://venture-emu.org/</url>
-  <url type="bugtracker">https://github.com/Villagers654/Venture/issues</url>
+  <url type="bugtracker">https://github.com/JonnyBro/Venture/issues</url>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="@VERSION@"/>

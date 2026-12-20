@@ -6203,7 +6203,7 @@ void App::check_update() {
       // A check started before the channel changed is dropped.
       if (channel != (settings_.experimental_updates ? update::Channel::experimental : update::Channel::stable) ||
           !update::offered(tag, version_, channel) ||
-          !url.starts_with("https://github.com/Villagers654/Venture/releases/")) {
+          !url.starts_with("https://github.com/JonnyBro/Venture/releases/")) {
         if (options_.launch_requested) shortcut_update_.checked(SDL_GetTicks(), false);
         return;
       }

@@ -57,7 +57,7 @@ def venture_version():
     return f"{version}-{suffix}" if suffix else version
 
 
-RELEASES = "https://github.com/Villagers654/Venture/releases/download"
+RELEASES = "https://github.com/JonnyBro/Venture/releases/download"
 
 
 def release_tag():
@@ -511,7 +511,7 @@ def package(build, output, angle, strip, readobj):
         f"FFmpeg {recipe['version']}, built with the configuration in venture-ffmpeg.json.\n\n"
         "The upstream source archive is attached to every Venture release\n"
         f"as Venture-source-ffmpeg-{recipe['version']}.tar.xz with FFmpeg's signature (.asc):\n"
-        "https://github.com/Villagers654/Venture/releases\n\n"
+        "https://github.com/JonnyBro/Venture/releases\n\n"
         f"SHA-256 {recipe['sha256']}\n"
         f"Upstream: https://ffmpeg.org/releases/ffmpeg-{recipe['version']}.tar.xz\n"
         + ("Apply video-decode.patch with patch -p1 in the extracted source tree before building.\n"
