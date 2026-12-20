@@ -30,6 +30,7 @@
 #include <array>
 #include <optional>
 #include <sstream>
+#include <utility>
 
 namespace venture::hle::openxr {
 namespace {

@@ -8,6 +8,7 @@
 #include "common/json.h"
 #include "common/log.h"
 #include "common/paths.h"
+#include <utility>
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi.h>
