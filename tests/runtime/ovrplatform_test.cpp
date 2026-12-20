@@ -7,6 +7,7 @@
 #include "common/log.h"
 #include "core/hle_runtime.h"
 #include "core/linker.h"
+#include "hle/ovrplatform/offline_provider.h"
 #include "ovrplatform_support.h"
 
 #include "../async_wait.h"
@@ -532,6 +533,193 @@ TEST_CASE("Platform Unity native-message unwrap preserves user and proof payload
     CHECK(optest::invoke(session, user ? "ovr_User_GetID" : "ovr_UserProof_GetNonce", {payload}) == 0);
     CHECK(arena.live == 0);
   }
+}
+
+TEST_CASE("Offline provider signs a local user in and grants entitlement") {
+  optest::Arena arena;
+  Session session(optest::app(), offline_provider(optest::app()), arena.memory());
+  REQUIRE(session.initialize(optest::app().app_id) == InitResult::success);
+  CHECK(session.initialized());
+  CHECK(session.logged_in_user_id() != 0);
+
+  const auto entitlement = session.request(optest::spec("ovr_Entitlement_GetIsViewerEntitled"));
+  const auto message = optest::wait_pop(session);
+  CHECK(session.get(message, "ovr_Message_GetRequestID") == entitlement);
+  CHECK(session.get(message, "ovr_Message_IsError") == 0);
+  session.free_message(message);
+
+  session.request(optest::spec("ovr_User_GetLoggedInUser"));
+  const auto user_message = optest::wait_pop(session);
+  REQUIRE(session.get(user_message, "ovr_Message_IsError") == 0);
+  const auto user = session.get(user_message, "ovr_Message_GetUser");
+  REQUIRE(user != 0);
+  CHECK(session.get(user, "ovr_User_GetID") == session.logged_in_user_id());
+  session.free_message(user_message);
+
+  // Purchases answer with an empty, successful list rather than a network error.
+  session.request(optest::spec("ovr_IAP_GetViewerPurchases"));
+  const auto purchases = optest::wait_pop(session);
+  CHECK(session.get(purchases, "ovr_Message_IsError") == 0);
+  const auto array = session.get(purchases, "ovr_Message_GetPurchaseArray");
+  REQUIRE(array != 0);
+  CHECK(session.get(array, "ovr_PurchaseArray_GetSize") == 0);
+  session.free_message(purchases);
+  CHECK(arena.live == 0);
+}
+
+TEST_CASE("Offline provider answers the install's catalog add-ons as owned") {
+  optest::Arena arena;
+  auto provider = offline_provider(
+      optest::app(),
+      {{"6100000000001", "610000000000101"}, {"9000000000002", ""}});
+  Session session(optest::app(), provider, arena.memory());
+  REQUIRE(session.initialize(optest::app().app_id) == InitResult::success);
+
+  // Every catalogued add-on answers as a durable, unexpired purchase.
+  session.request(optest::spec("ovr_IAP_GetViewerPurchases"));
+  const auto purchases = optest::wait_pop(session);
+  CHECK(session.get(purchases, "ovr_Message_IsError") == 0);
+  const auto array = session.get(purchases, "ovr_Message_GetPurchaseArray");
+  REQUIRE(array != 0);
+  CHECK(session.get(array, "ovr_PurchaseArray_GetSize") == 2);
+  const auto first = session.get(array, "ovr_PurchaseArray_GetElement", 0);
+  REQUIRE(first != 0);
+  CHECK(std::string(g2h<const char>(session.get(first, "ovr_Purchase_GetSKU"))) ==
+        "6100000000001");
+  CHECK(session.get(first, "ovr_Purchase_GetPurchaseID") == 610000000000101ULL);
+  CHECK(session.get(first, "ovr_Purchase_GetType") == 1);  // DURABLE
+  CHECK(session.get(first, "ovr_Purchase_GetExpirationTime") == 0);
+  CHECK(session.get(first, "ovr_Purchase_GetGrantTime") > 0);
+  const auto second = session.get(array, "ovr_PurchaseArray_GetElement", 1);
+  REQUIRE(second != 0);
+  CHECK(std::string(g2h<const char>(session.get(second, "ovr_Purchase_GetSKU"))) ==
+        "9000000000002");
+  // Without an IAP item id, the SKU itself names the purchase.
+  CHECK(std::string(g2h<const char>(session.get(second, "ovr_Purchase_GetPurchaseStrID"))) ==
+        "9000000000002");
+  session.free_message(purchases);
+
+  // The durable cache answers the same list, and there is no next page.
+  session.request(optest::spec("ovr_IAP_GetViewerPurchasesDurableCache"));
+  const auto cached = optest::wait_pop(session);
+  CHECK(session.get(cached, "ovr_Message_IsError") == 0);
+  CHECK(session.get(session.get(cached, "ovr_Message_GetPurchaseArray"),
+                    "ovr_PurchaseArray_GetSize") == 2);
+  session.free_message(cached);
+  session.request(optest::spec("ovr_IAP_GetNextPurchaseArrayPage"));
+  const auto next = optest::wait_pop(session);
+  CHECK(session.get(next, "ovr_Message_IsError") == 0);
+  CHECK(session.get(session.get(next, "ovr_Message_GetPurchaseArray"),
+                    "ovr_PurchaseArray_GetSize") == 0);
+  session.free_message(next);
+  CHECK(arena.live == 0);
+}
+
+TEST_CASE("Offline settings read the launcher environment and flag invalid values") {
+  // Nothing set: every default stands and there are no problems.
+  const std::map<std::string, std::string> none{};
+  auto none_getter = [&none](const char* name) -> const char* {
+    auto it = none.find(name);
+    return it == none.end() ? nullptr : it->second.c_str();
+  };
+  const OfflineSettings base = offline_settings(none_getter);
+  CHECK(base.user_id == 1000000000000001ULL);
+  CHECK(base.alias == "local");
+  CHECK(base.display_name == "Offline Player");
+  CHECK(base.own_dlcs);
+  CHECK(base.problems.empty());
+
+  // Valid values replace the defaults.
+  const std::map<std::string, std::string> valid{
+      {"VENTURE_OFFLINE_USER_ID", "1234567890123456789"},
+      {"VENTURE_OFFLINE_USER_ALIAS", "hero"},
+      {"VENTURE_OFFLINE_USER_NAME", "Hero Name"},
+      {"VENTURE_OFFLINE_OWN_DLCS", "0"}};
+  auto valid_getter = [&valid](const char* name) -> const char* {
+    auto it = valid.find(name);
+    return it == valid.end() ? nullptr : it->second.c_str();
+  };
+  const OfflineSettings set = offline_settings(valid_getter);
+  CHECK(set.user_id == 1234567890123456789ULL);
+  CHECK(set.alias == "hero");
+  CHECK(set.display_name == "Hero Name");
+  CHECK(!set.own_dlcs);
+  CHECK(set.problems.empty());
+
+  // Invalid values keep the defaults and are each named in problems.
+  const std::map<std::string, std::string> invalid{
+      {"VENTURE_OFFLINE_USER_ID", "0123"},
+      {"VENTURE_OFFLINE_USER_ALIAS", std::string(65, 'a')},
+      {"VENTURE_OFFLINE_USER_NAME", "bad\nname"},
+      {"VENTURE_OFFLINE_OWN_DLCS", "2"}};
+  auto invalid_getter = [&invalid](const char* name) -> const char* {
+    auto it = invalid.find(name);
+    return it == invalid.end() ? nullptr : it->second.c_str();
+  };
+  const OfflineSettings bad = offline_settings(invalid_getter);
+  CHECK(bad.user_id == 1000000000000001ULL);
+  CHECK(bad.alias == "local");
+  CHECK(bad.display_name == "Offline Player");
+  CHECK(bad.own_dlcs);
+  REQUIRE(bad.problems.size() == 4);
+  CHECK(bad.problems[0] == "VENTURE_OFFLINE_USER_ID must be a nonzero number of digits");
+  CHECK(bad.problems[1] == "VENTURE_OFFLINE_USER_ALIAS must be 1 to 64 printable ASCII characters");
+  CHECK(bad.problems[2] == "VENTURE_OFFLINE_USER_NAME must be 1 to 64 printable ASCII characters");
+  CHECK(bad.problems[3] == "VENTURE_OFFLINE_OWN_DLCS must be 0 or 1");
+}
+
+TEST_CASE("Offline graph responses answer known endpoints with 200 and canned data") {
+  OfflineSettings settings;
+  settings.alias = "hero";
+  HttpRequest request;
+  request.id = "1000000000000001";
+
+  auto send = [&](const char* endpoint) {
+    request.endpoint = endpoint;
+    const auto response = offline_graph_response(request, settings);
+    CHECK(response.status == 200);
+    CHECK(!response.error);
+    return response;
+  };
+
+  CHECK(send("identity-age").body.find("\"age_category\":\"UNKNOWN\"") != std::string::npos);
+  const auto user = send("identity-user");
+  CHECK(user.body.find("\"alias\":\"hero\"") != std::string::npos);
+  CHECK(user.body.find("\"org_scoped_id\":\"1000000000000001\"") != std::string::npos);
+  CHECK(send("leaderboard-entries").body.find("\"data\":[]") != std::string::npos);
+  CHECK(send("leaderboard-write").body.find("\"did_update\":true") != std::string::npos);
+  CHECK(send("social-send-invites").body.find("\"invites\":[]") != std::string::npos);
+  CHECK(send("iap-consume").body == "{}");
+  CHECK(send("unmapped-endpoint").body.find("\"data\":[]") != std::string::npos);
+
+  // achievement-write echoes the api_name parameter back and reports no unlock.
+  request.endpoint = "achievement-write";
+  request.parameters = {{"api_name", "FirstBlood"}};
+  const auto wrote = offline_graph_response(request, settings);
+  CHECK(wrote.status == 200);
+  CHECK(!wrote.error);
+  CHECK(wrote.body.find("\"api_name\":\"FirstBlood\"") != std::string::npos);
+  CHECK(wrote.body.find("\"just_unlocked\":false") != std::string::npos);
+}
+
+TEST_CASE("Offline provider with DLC ownership off answers an empty purchase list") {
+  optest::Arena arena;
+  OfflineSettings settings;
+  settings.own_dlcs = false;
+  auto provider =
+      offline_provider(optest::app(), {{"6100000000001", "610000000000101"}}, settings);
+  Session session(optest::app(), provider, arena.memory());
+  REQUIRE(session.initialize(optest::app().app_id) == InitResult::success);
+
+  // With DLC ownership off, the catalog add-ons do not answer as purchased.
+  session.request(optest::spec("ovr_IAP_GetViewerPurchases"));
+  const auto purchases = optest::wait_pop(session);
+  CHECK(session.get(purchases, "ovr_Message_IsError") == 0);
+  const auto array = session.get(purchases, "ovr_Message_GetPurchaseArray");
+  REQUIRE(array != 0);
+  CHECK(session.get(array, "ovr_PurchaseArray_GetSize") == 0);
+  session.free_message(purchases);
+  CHECK(arena.live == 0);
 }
 
 TEST_CASE("Platform enum ToString and FromString use the SDK's names") {

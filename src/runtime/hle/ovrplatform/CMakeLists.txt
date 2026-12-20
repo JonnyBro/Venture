@@ -2,6 +2,7 @@
 
 add_library(venture_ovrplatform STATIC
   provider.cpp
+  offline_provider.cpp
   http.cpp
   session.cpp
   hle.cpp
