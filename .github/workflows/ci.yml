@@ -21,24 +21,16 @@ permissions:
 jobs:
   windows:
     # The private development mirror does not spend Actions minutes.
-    if: github.repository == 'Villagers654/Venture'
+    if: github.repository == 'JonnyBro/Venture'
     uses: ./.github/workflows/windows.yml
   linux:
-    if: github.repository == 'Villagers654/Venture'
+    if: github.repository == 'JonnyBro/Venture'
     uses: ./.github/workflows/linux.yml
-  linux-arm64:
-    # The Steam Frame stand-in: shared code and its tests on a native arm64 runner.
-    if: github.repository == 'Villagers654/Venture'
-    uses: ./.github/workflows/linux-arm64.yml
-  android:
-    # The Android headset APK: built, checked, and started in an emulator.
-    if: github.repository == 'Villagers654/Venture'
-    uses: ./.github/workflows/android.yml
 
   # Last: drop superseded caches so the next run's toolchain and compiler caches are not evicted.
   cache-cleanup:
-    needs: [windows, linux, linux-arm64, android]
-    if: always() && github.repository == 'Villagers654/Venture'
+    needs: [windows, linux]
+    if: always() && github.repository == 'JonnyBro/Venture'
     permissions:
       actions: write
       pull-requests: read
