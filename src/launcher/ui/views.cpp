@@ -262,13 +262,13 @@ constexpr float kHelpIcon = 24;  // a setting's help icon button
 
 // Settings-style row inside a card: a one-line title left, centred on the
 // control right-aligned. `after_title` (a small icon button) sits right after
-// the title. The description documents the row at its call site; rows are one
-// line, so it is not drawn.
+// the title; without one, a non-empty description is the tooltip of an info icon there.
 template <class Control, class AfterTitle = std::nullptr_t>
-void setting_row(std::string_view title_text, std::string_view /*description*/, float control_w, float control_h,
+void setting_row(std::string_view title_text, std::string_view description, float control_w, float control_h,
                  Control control, AfterTitle after_title = nullptr) {
   float avail = ImGui::GetContentRegionAvail().x;
-  float left = std::max(s(120), avail - control_w - s(24));
+  const bool help = std::is_same_v<AfterTitle, std::nullptr_t> && !description.empty();
+  float left = std::max(s(120), avail - control_w - s(24) - (help ? s(kHelpIcon + 6) : 0.f));
   float pad = s(12), spacing = ImGui::GetStyle().ItemSpacing.y;
   ImVec2 start = ImGui::GetCursorPos(), screen = ImGui::GetCursorScreenPos();
   const auto title = ellipsize(fonts().regular, kBody, title_text, left);
@@ -279,6 +279,11 @@ void setting_row(std::string_view title_text, std::string_view /*description*/, 
   if constexpr (!std::is_same_v<AfterTitle, std::nullptr_t>) {
     ImGui::SetCursorPos({start.x + ts.x + s(6), start.y + pad + (row_h - s(kHelpIcon)) * 0.5f});
     after_title();
+  } else if (help) {
+    ImGui::SetCursorPos({start.x + ts.x + s(6), start.y + pad + (row_h - s(kHelpIcon)) * 0.5f});
+    ImGui::PushID(title_text.data(), title_text.data() + title_text.size());
+    icon_button("help", icons::info, std::string(description).c_str(), kHelpIcon);
+    ImGui::PopID();
   }
   ImGui::SetCursorPos({start.x + avail - control_w, start.y + pad + (row_h - control_h) * 0.5f});
   ImGui::BeginGroup();
@@ -2892,7 +2897,7 @@ void App::draw_owner(const meta::Game& g, bool installed, float w) {
   ImVec2 p{};
   bool clicked = false;
   ImGui::PushID("owner");
-  setting_row(lead, !installed && key != account_key_ ? "Installing switches to this account." : "", w, h, [&] {
+  setting_row(lead, !installed && key != account_key_ ? tr("Installing switches to this account.") : "", w, h, [&] {
     p = ImGui::GetCursorScreenPos();
     bool hovered = false;
     if (pick) {
@@ -3255,7 +3260,7 @@ void App::draw_settings() {
     int choice = int(std::ranges::find(percents, settings_.interface_size) - std::begin(percents));
     if (choice == 4) choice = 0;
     float dw = s(180);
-    setting_row(tr("Interface size"), "Makes text and everything else in Venture larger.", dw, s(38), [&] {
+    setting_row(tr("Interface size"), tr("Makes text and everything else in Venture larger."), dw, s(38), [&] {
       if (dropdown("interface-size", "", sizes, 4, &choice, dw))
         action([this, size = percents[choice]] {
           settings_.interface_size = size;
@@ -3275,24 +3280,24 @@ void App::draw_settings() {
   begin_card("library", w, {22, 2});
   // Each row the host supports (host_features.h), with a divider after it.
   if (shows(Feature::games_folder)) {
-    setting_row(tr("Games folder"), "New downloads go here. Games already installed stay where they are.", field_w,
+    setting_row(tr("Games folder"), tr("New downloads go here. Games already installed stay where they are."), field_w,
                 s(38), input("##games", &settings_games_, ""));
     divider();
   }
   if (shows(Feature::adb_location)) {
     setting_row(tr("Android platform-tools (adb)"),
-                "Used to import games from a headset. Leave empty to find adb automatically.", field_w, s(38),
+                tr("Used to import games from a headset. Leave empty to find adb automatically."), field_w, s(38),
                 input("##adb", &settings_adb_, tr("Found automatically")));
     divider();
   }
   if (shows(Feature::steam)) {
-    setting_row(tr("Add games to Steam"), "Installed games appear in Steam and SteamVR after Steam restarts.", s(44),
+    setting_row(tr("Add games to Steam"), tr("Installed games appear in Steam and SteamVR after Steam restarts."), s(44),
                 s(24), [&] {
                   if (toggle("steam", &settings_.add_games_to_steam)) action([&] { save_settings(); });
                 });
     if (settings_.add_games_to_steam) {
       divider();
-      setting_row(tr("Add new games to Steam"), "On by default. Each game's menu can add or remove it later.", s(44),
+      setting_row(tr("Add new games to Steam"), tr("On by default. Each game's menu can add or remove it later."), s(44),
                   s(24), [&] {
                     if (toggle("steam-new", &settings_.steam_add_new)) action([&] { save_settings(); });
                   });
@@ -3305,8 +3310,8 @@ void App::draw_settings() {
     int choice = std::clamp(settings_.parallel_downloads, 1, 4) - 1;
     float dw = s(180);
     setting_row(tr("Downloads at once"),
-                "More games download side by side on a fast connection. A game's own files and add-ons still "
-                "download one after another.",
+                tr("More games download side by side on a fast connection. A game's own files and add-ons still "
+                   "download one after another."),
                 dw, s(38), [&] {
       if (dropdown("parallel-downloads", "", counts, 4, &choice, dw))
         action([this, jobs = choice + 1] {
@@ -3318,7 +3323,7 @@ void App::draw_settings() {
   divider();
   if (shows(Feature::install_ask)) {
     setting_row(tr("Ask when installing"),
-                "Installing a new game asks which drive it goes to and whether it goes to Steam.", s(44), s(24), [&] {
+                tr("Installing a new game asks which drive it goes to and whether it goes to Steam."), s(44), s(24), [&] {
                   if (toggle("install-ask", &settings_.install_ask)) action([&] { save_settings(); });
                 });
     divider();
@@ -3351,7 +3356,7 @@ void App::draw_settings() {
             ? trn("{0} game is waiting for Steam", "{0} games are waiting for Steam", steam_pending_games_)
             // i18n: Settings row when removed shortcuts are waiting for Steam to restart.
             : std::string(tr("Steam shortcuts are waiting for Steam"));
-    setting_row(steam_row_label, "Steam adds them the next time it starts.", bw, s(38), [&] {
+    setting_row(steam_row_label, tr("Steam adds them the next time it starts."), bw, s(38), [&] {
       if (button(steam_restart_ ? tr("Waiting for Steam to close") : tr("Restart Steam"), 0, Tone::secondary,
                  {bw, s(38)}, !steam_restart_))
         restart_steam();
@@ -3581,7 +3586,7 @@ void App::draw_settings() {
     divider();
   }
   if (shows(Feature::runtime_console)) {
-    setting_row(tr("Show runtime console"), "Opens a console window with live output when a game starts.", s(44), s(24),
+    setting_row(tr("Show runtime console"), tr("Opens a console window with live output when a game starts."), s(44), s(24),
                 [&] {
                   if (toggle("console", &settings_.console)) action([&] { save_settings(); });
                 });
@@ -3600,8 +3605,8 @@ void App::draw_settings() {
     if (choice == count) choice = 0;
     float dw = s(180);
     setting_row(tr("Game language"),
-                "The language games see as the system language. Most games also have their own language "
-                "option; this one is for games that only follow the system.",
+                tr("The language games see as the system language. Most games also have their own language "
+                   "option; this one is for games that only follow the system."),
                 dw, s(38), [&] {
       if (dropdown("language", "", names, count, &choice, dw)) {
         settings_.game_language = tags[choice];
@@ -3616,8 +3621,8 @@ void App::draw_settings() {
     float dw = s(180);
     // i18n: Settings row: store game textures compressed, in less GPU memory.
     setting_row(tr("Compress textures"),
-                "Stores game textures at a quarter of the GPU memory, with a small loss of detail. Automatic: "
-                "only once the GPU memory in use passes a threshold.",
+                tr("Stores game textures at a quarter of the GPU memory, with a small loss of detail. Automatic: "
+                   "only once the GPU memory in use passes a threshold."),
                 dw, s(38), [&] {
       int mode = settings_.texture_compression;
       if (dropdown("textures", "", modes, 3, &mode, dw)) {
@@ -3642,7 +3647,7 @@ void App::draw_settings() {
     float dw = s(180);
     // i18n: Settings row: GPU memory in use before new textures are compressed.
     setting_row(tr("Compression threshold"),
-                "GPU memory in use before new textures are compressed. Lower leaves room for larger games.", dw,
+                tr("GPU memory in use before new textures are compressed. Lower leaves room for larger games."), dw,
                 s(38), [&] {
       if (dropdown("texture-threshold", "", shares, 4, &choice, dw))
         action([this, percent = percents[choice]] {
@@ -3654,8 +3659,8 @@ void App::draw_settings() {
   if (shows(Feature::texture_compression)) divider();
   if (shows(Feature::translated_code)) {
     setting_row(tr("Keep translated code"),
-                "Saves the game code Venture translates, so later launches start sooner and load new areas without "
-                "stutter. Uses up to about 1 GB of disk per game.",
+                tr("Saves the game code Venture translates, so later launches start sooner and load new areas without "
+                   "stutter. Uses up to about 1 GB of disk per game."),
                 s(44), s(24), [&] {
       if (toggle("translated-code", &settings_.keep_translated_code)) action([&] { save_settings(); });
     });
@@ -3672,7 +3677,7 @@ void App::draw_settings() {
   heading(tr("Updates"));
   begin_card("updates", w, {22, 2});
   // i18n: Settings row: Venture looks for a newer version when it starts.
-  setting_row(tr("Check for updates"), "Venture tells you when a new version is out.", s(44), s(24), [&] {
+  setting_row(tr("Check for updates"), tr("Venture tells you when a new version is out."), s(44), s(24), [&] {
     if (toggle("updates", &settings_.check_updates)) action([&] { save_settings(); });
   });
   divider();
@@ -3700,14 +3705,14 @@ void App::draw_settings() {
     // i18n: Choices for "Log detail", from the most detail to the least.
     const char* levels[] = {tr("Trace"), tr("Debug"), tr("Info"), tr("Warnings"), tr("Errors")};
     float dw = s(180);
-    setting_row(tr("Log detail"), "More detail helps when reporting a problem.", dw, s(38), [&] {
+    setting_row(tr("Log detail"), tr("More detail helps when reporting a problem."), dw, s(38), [&] {
       if (dropdown("log", "", levels, 5, &settings_.log_level, dw)) action([&] { save_settings(); });
     });
   }
   divider();
   if (shows(Feature::logs_folder)) {
     float bw = row_button_w(tr("Open logs"), icons::folder);
-    setting_row(tr("Logs"), "Launcher and game logs are kept on this PC.", bw, s(38), [&] {
+    setting_row(tr("Logs"), tr("Launcher and game logs are kept on this PC."), bw, s(38), [&] {
       if (button(tr("Open logs"), icons::folder, Tone::secondary, {bw, s(38)}))
         action([&] { open_folder(data_ / "logs"); });
     });
@@ -3716,8 +3721,8 @@ void App::draw_settings() {
   {
     float bw = row_button_w(tr("Upload debug report"));
     setting_row(tr("Debug report"),
-                "Uploads the last game launch's logs and this PC's setup and gives you a link to put in a bug "
-                "report. Your name, folders and account details are left out.",
+                tr("Uploads the last game launch's logs and this PC's setup and gives you a link to put in a bug "
+                   "report. Your name, folders and account details are left out."),
                 bw, s(38), [&] {
                   if (button(tr("Upload debug report"), 0, Tone::secondary, {bw, s(38)})) share_report({});
                 });
@@ -3727,7 +3732,7 @@ void App::draw_settings() {
   {
     float bw = row_button_w(tr("Check this headset"));
     setting_row(tr("Headset check"),
-                "What this headset offers and how each installed game runs on it. The debug report includes it.", bw,
+                tr("What this headset offers and how each installed game runs on it. The debug report includes it."), bw,
                 s(38), [&] {
                   if (button(tr("Check this headset"), 0, Tone::secondary, {bw, s(38)})) {
 #ifdef __ANDROID__
@@ -4759,7 +4764,7 @@ void App::draw_remove_account() {
                 dialog_icon::danger(icons::signout));
     gap(10);
     divider();
-    setting_row(tr("Also delete its saves"), "Saves can't be recovered once deleted.", s(44), s(24),
+    setting_row(tr("Also delete its saves"), tr("Saves can't be recovered once deleted."), s(44), s(24),
                 [&] { toggle("remove-saves", &remove_saves_); });
     const int clicked = dialog_footer({{tr("Cancel")}, {tr("Remove"), Tone::danger}});
     if (clicked == 1 && remove_account_)
@@ -5187,7 +5192,7 @@ void App::draw_import_ask() {
     const bool steam = settings_.add_games_to_steam && (steam_sync_allowed_ || options_.smoke_view == "import-ask");
     if (steam && any_new) {
       divider();
-      setting_row(tr("Add to Steam"), "Appears in your Steam library and launches in SteamVR.", s(44), s(24),
+      setting_row(tr("Add to Steam"), tr("Appears in your Steam library and launches in SteamVR."), s(44), s(24),
                   [&] { toggle("import-steam", &import_steam_); });
     }
     if (updates) {
@@ -5366,7 +5371,7 @@ void App::draw_install_ask() {
     }
     if (!install_versions_ && settings_.add_games_to_steam && (steam_sync_allowed_ || options_.smoke_view == "install")) {
       divider();
-      setting_row(tr("Add to Steam"), "Appears in your Steam library and launches in SteamVR.", s(44), s(24),
+      setting_row(tr("Add to Steam"), tr("Appears in your Steam library and launches in SteamVR."), s(44), s(24),
                   [&] { toggle("steam-add", &install_steam_); });
     }
 
