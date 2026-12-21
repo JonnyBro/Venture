@@ -1,53 +1,29 @@
-# A version tag (v1.2.3, or v1.2.3-rc1 for a pre-release) builds every download from source and attaches
-# them to a draft GitHub Release; the release text is reviewed before it is published.
-# The website (Villagers654/venture-site) picks up published releases.
-#
-# A stable tag builds on its own push. Pre-release and diagnostic tags are built from their release branch instead
-# (gh workflow run release.yml --ref release/0.3.0 -f tag=v0.3.0-alpha.19): a run's caches belong to its ref, a tag's
-# are seen by no other tag, and a cold build (ANGLE, toolchains, every object) takes over an hour where a warm one
-# takes minutes. CI tests every platform on each push of the release branch before a tag, so release builds
-# only build and package, and finish sooner.
+# Pushing a version tag (v1.2.3, or v1.2.3-rc1 for a pre-release) builds every download from that
+# commit and publishes a GitHub Release. To rebuild a release, delete the tag and push it again.
 name: Release
 
 on:
   push:
-    tags: ["v*", "!v*-*"]
-  # On a branch with a tag, or on a tag ("Use workflow from" > Tags) to rebuild that release's downloads.
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Tag to build (empty when run on the tag itself)
-        type: string
-        default: ""
-      signing-policy:
-        description: SignPath policy for the Windows downloads (test-signing for a trial run, unsigned for none)
-        type: choice
-        options: [unsigned, release-signing, test-signing]
-        default: unsigned
+    tags: ["v*"]
 
 permissions:
   contents: read
   actions: read  # earlier runs' artifacts (.github/actions/earlier-result)
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ github.ref_name }}
 
 jobs:
   windows:
     if: github.repository == 'JonnyBro/Venture'
     uses: ./.github/workflows/windows.yml
     with:
-      ref: ${{ inputs.tag }}
       test: false
       package: true
-      signing-policy: ${{ inputs.signing-policy != 'unsigned' && inputs.signing-policy || '' }}
-    secrets:
-      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
   linux:
     if: github.repository == 'JonnyBro/Venture'
     uses: ./.github/workflows/linux.yml
     with:
-      ref: ${{ inputs.tag }}
       test: false
       package: true
 
@@ -57,14 +33,11 @@ jobs:
     permissions:
       contents: write
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Tag only
-        run: '[[ "$TAG" == v* ]] && git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$TAG" >/dev/null || { echo "Run this on a v* tag or pass one"; exit 1; }'
       - uses: actions/download-artifact@v4
         with:
-          # Only release packages belong here. SignPath inputs contain unsigned binaries.
           pattern: '{windows,linux}'
           path: assets
           merge-multiple: true
@@ -74,7 +47,7 @@ jobs:
           rm -f SHA256SUMS
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
-      - name: Draft release
+      - name: Publish release
         run: |
           version="${TAG#v}"
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -82,8 +55,7 @@ jobs:
           else
             notes="$RUNNER_TEMP/venture-notes.md"
             gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq '.body' > "$notes"
-            printf '\n[Code signing policy](https://venture-emu.org/code-signing/)\n' >> "$notes"
-            flags=(--draft --verify-tag --notes-file "$notes" --title "Venture ${version}")
+            flags=(--verify-tag --notes-file "$notes" --title "Venture ${version}")
             [[ "$version" == *-* ]] && flags+=(--prerelease)
             gh release create "$TAG" assets/* "${flags[@]}" -R "$GITHUB_REPOSITORY"
           fi
