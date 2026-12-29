@@ -33,11 +33,11 @@ msgstr "Сначала установите эту игру."
 
 #: src/launcher/app.cpp:655
 msgid "Close the game and finish installing mods before changing the mod folder."
-msgstr ""
+msgstr "Закройте игру и дождитесь установки модов, прежде чем менять папку модов."
 
 #: src/launcher/app.cpp:658
 msgid "Choose a folder separate from the game installation."
-msgstr ""
+msgstr "Выберите папку вне папки установленной игры."
 
 #. File type filter in the system's file picker for controls files (.json).
 #: src/launcher/app.cpp:718
@@ -194,6 +194,84 @@ msgid ""
 "Exit codes: 0 success, 1 failure, 2 usage, 130 interrupted; play returns the\n"
 "game's own exit code.\n"
 msgstr ""
+"Командная строка Venture\n"
+"\n"
+"Использование: venture-cli [--json] [--offline] <команда> [аргументы]\n"
+"\n"
+"Библиотека\n"
+"  status                         Аккаунты, папка игр, установки и загрузки\n"
+"  library [--installed] [--search TEXT]\n"
+"                                 Игры ваших аккаунтов и игры, установленные здесь\n"
+"  info GAME                      Данные магазина, установка и дополнения\n"
+"  install GAME [--as ACCOUNT] [--to FOLDER] [--build VERSION|all]\n"
+"                                 Скачать и установить (или обновить) игру; новая\n"
+"                                 ставится в FOLDER, а не в папку игр.\n"
+"                                 --build ставит эту версию (или все) рядом\n"
+"                                 с остальными, каждую отдельной записью в\n"
+"                                 библиотеке со своими сохранениями, без обновлений\n"
+"  builds GAME [--as ACCOUNT]     Все версии, доступные для установки, с кодом\n"
+"                                 версии, id сборки и каналами выпуска\n"
+"  uninstall GAME [--yes]         Удалить файлы игры; сохранения остаются\n"
+"  play GAME [--as ACCOUNT|local] Запустить игру и дождаться ее выхода\n"
+"  logs GAME [--lines N]          Конец последнего лога запуска игры\n"
+"  report [GAME] [--upload]       Создать отчет об отладке последнего запуска игры\n"
+"                                 (по умолчанию самой последней): что случилось,\n"
+"                                 вероятная причина, сведения о системе и логи,\n"
+"                                 без личных данных; --upload также публикует\n"
+"                                 его ссылкой (dpaste.com, 90 дней)\n"
+"\n"
+"Дополнения\n"
+"  addons GAME [--as ACCOUNT]     Список дополнений игры (от аккаунта-владельца)\n"
+"  addons install GAME SKU|--all  Установить купленные дополнения\n"
+"  addons remove GAME SKU         Удалить установленное дополнение\n"
+"\n"
+"Загрузки\n"
+"  downloads                      Очередь загрузок и импорта\n"
+"  downloads cancel GAME          Отменить загрузку игры\n"
+"  downloads resume GAME          Продолжить приостановленную или неудачную загрузку\n"
+"\n"
+"Импорт\n"
+"  import PATH [--to FOLDER] [--yes]\n"
+"                                 Импортировать APK, папку или архив\n"
+"  import --headset [--serial SERIAL] [--only PKG,...] [--to FOLDER] [--yes]\n"
+"                                 Импортировать игры с Quest, подключенного по adb\n"
+"  import-saves GAME --from FOLDER | --headset [--serial SERIAL]\n"
+"                                 Импортировать сохранения установленной игры\n"
+"                                 (заменяемые сохранения остаются в резервной копии)\n"
+"  export-saves GAME [--serial SERIAL]\n"
+"                                 Отправить сохранения установленной игры на Quest\n"
+"                                 по adb (сохранения шлема сначала копируются)\n"
+"\n"
+"Аккаунты\n"
+"  accounts                       Аккаунты Meta, в которые выполнен вход\n"
+"  accounts sign-in               Добавить аккаунт: выводит ссылку Meta для любого\n"
+"                                 браузера и принимает адрес oculus://,\n"
+"                                 которым вход завершается\n"
+"  accounts use ACCOUNT           Сделать аккаунт активным\n"
+"  accounts primary ACCOUNT       Отметить основной аккаунт\n"
+"  accounts sign-out ACCOUNT      Выйти; его игры и сохранения остаются\n"
+"  accounts remove ACCOUNT [--delete-saves] [--yes]\n"
+"\n"
+"Настройки\n"
+"  settings                       Показать настройки\n"
+"  settings set KEY VALUE         games-folder PATH | runtime PATH|default |\n"
+"                                 cache-folder PATH|default |\n"
+"                                 adb PATH|auto | log-level trace|debug|info|warn|error |\n"
+"                                 console on|off | add-to-steam on|off |\n"
+"                                 add-new-to-steam on|off | passthrough on|off |\n"
+"                                 lookup-imports-online on|off |\n"
+"                                 language auto|en|CODE |\n"
+"                                 color-key off|RRGGBB |\n"
+"                                 mirror cropped|full|off | mirror-eye left|right |\n"
+"                                 pc-audio on|off | microphone default|headset|<name> |\n"
+"                                 match-resolution auto|off |\n"
+"                                 anisotropy off|2|4|8|16 | foveation dynamic|fixed|off\n"
+"                                 overlay on|off\n"
+"\n"
+"GAME - название (или его уникальная часть), id приложения или имя пакета.\n"
+"ACCOUNT - имя, псевдоним, ключ аккаунта или номер из вывода `accounts`.\n"
+"Коды выхода: 0 успех, 1 ошибка, 2 неверный вызов, 130 прервано; play возвращает\n"
+"код выхода самой игры.\n"
 
 #: src/launcher/cli.cpp:157
 #, python-brace-format
@@ -258,7 +336,7 @@ msgstr "Закройте игру, прежде чем удалять ее."
 
 #: src/launcher/core.cpp:344
 msgid "Choose a writable folder for the game cache."
-msgstr ""
+msgstr "Выберите для кэша игр папку, доступную для записи."
 
 #: src/launcher/core.cpp:365
 msgid "Settings saved."
@@ -819,7 +897,7 @@ msgstr "APK установлен. Сохранения и настройки о�
 
 #: src/launcher/mods.cpp:177
 msgid "Saved the APK in the mod folder."
-msgstr ""
+msgstr "APK сохранен в папке модов."
 
 #: src/launcher/mods.cpp:200
 msgid "This game has no expansion file (OBB) to replace."
@@ -864,7 +942,7 @@ msgstr "APK заменен. Нажмите \"Играть\", чтобы уста
 #: src/launcher/mods.cpp:309
 #, python-brace-format
 msgid "Saved {0} in the mod folder."
-msgstr ""
+msgstr "{0}: сохранено в папке модов."
 
 #: src/launcher/mods.cpp:310
 #, python-brace-format
@@ -1608,11 +1686,11 @@ msgstr "Добавить моды"
 
 #: src/launcher/ui/views.cpp:2709
 msgid "Mod folder"
-msgstr ""
+msgstr "Папка модов"
 
 #: src/launcher/ui/views.cpp:2713
 msgid "Full folder path"
-msgstr ""
+msgstr "Полный путь к папке"
 
 #: src/launcher/ui/views.cpp:2725
 msgid "Mod loader"
@@ -1852,19 +1930,19 @@ msgstr "Папка игр"
 
 #: src/launcher/ui/views.cpp:3351
 msgid "Game cache folder"
-msgstr ""
+msgstr "Папка кэша игр"
 
 #: src/launcher/ui/views.cpp:3353
 msgid "With each game"
-msgstr ""
+msgstr "Рядом с каждой игрой"
 
 #: src/launcher/ui/views.cpp:3357
 msgid "Store caches with each game"
-msgstr ""
+msgstr "Хранить кэш рядом с каждой игрой"
 
 #: src/launcher/ui/views.cpp:3371
 msgid "Leave empty to store caches with each game, or choose one folder for all games. Changing this setting leaves previous caches in place."
-msgstr ""
+msgstr "Оставьте пустым, чтобы хранить кэш рядом с каждой игрой, или выберите одну папку для всех игр. При смене папки прежний кэш остается на месте."
 
 #: src/launcher/ui/views.cpp:3377
 msgid "Android platform-tools (adb)"
@@ -1974,11 +2052,11 @@ msgstr "Эмулируемый шлем"
 
 #: src/launcher/ui/views.cpp:3546
 msgid "OpenXR layers from installed apps"
-msgstr ""
+msgstr "Слои OpenXR из установленных приложений"
 
 #: src/launcher/ui/views.cpp:3549
 msgid "Only enable apps you trust. Their code runs inside compatible games. Changes apply the next time you play through Venture. Enable an app again after it updates."
-msgstr ""
+msgstr "Включайте только приложения, которым доверяете: их код работает внутри совместимых игр. Изменения вступят в силу при следующем запуске игры через Venture. После обновления приложения включите его снова."
 
 #: src/launcher/ui/views.cpp:3573
 #: src/launcher/ui/views.cpp:4588
@@ -2198,7 +2276,7 @@ msgstr "Кэшировать перекомпилированный код"
 
 #: src/launcher/ui/views.cpp:3798
 msgid "Show Venture updates when launching from shortcuts"
-msgstr ""
+msgstr "Показывать обновления Venture при запуске с ярлыков"
 
 #. Update channels (Settings > Updates > Update channel): Stable offers full releases only, Experimental pre-releases too.
 #: src/launcher/ui/views.cpp:3805
@@ -2327,7 +2405,7 @@ msgstr "Разрешение на глаз"
 
 #: src/launcher/ui/views.cpp:4055
 msgid "Dynamic resolution"
-msgstr ""
+msgstr "Динамическое разрешение"
 
 #: src/launcher/ui/views.cpp:4056
 msgid "Foveated rendering"
@@ -2383,27 +2461,27 @@ msgstr "Многие игры для Quest рендерят больше, чем
 #: src/launcher/ui/views.cpp:4367
 #: src/launcher/ui/views.cpp:4401
 msgid "Mode"
-msgstr ""
+msgstr "Режим"
 
 #: src/launcher/ui/views.cpp:4258
 msgid "Minimum scale"
-msgstr ""
+msgstr "Минимальный масштаб"
 
 #: src/launcher/ui/views.cpp:4270
 msgid "Response speed"
-msgstr ""
+msgstr "Скорость реакции"
 
 #: src/launcher/ui/views.cpp:4273
 msgid "Slow"
-msgstr ""
+msgstr "Медленная"
 
 #: src/launcher/ui/views.cpp:4273
 msgid "Normal"
-msgstr ""
+msgstr "Обычная"
 
 #: src/launcher/ui/views.cpp:4273
 msgid "Fast"
-msgstr ""
+msgstr "Быстрая"
 
 #. Settings row: texture filtering that keeps textures sharp at a distance.
 #: src/launcher/ui/views.cpp:4288
@@ -2422,7 +2500,7 @@ msgstr "Фиксированный"
 
 #: src/launcher/ui/views.cpp:4339
 msgid "Strength"
-msgstr ""
+msgstr "Сила"
 
 #. Choices for "Foveation strength".
 #: src/launcher/ui/views.cpp:4349
@@ -2455,7 +2533,7 @@ msgstr "Весь глаз"
 
 #: src/launcher/ui/views.cpp:4414
 msgid "Eye"
-msgstr ""
+msgstr "Глаз"
 
 #. Choices for "Mirror eye".
 #: src/launcher/ui/views.cpp:4422
@@ -2471,7 +2549,7 @@ msgstr "Правый"
 
 #: src/launcher/ui/views.cpp:4434
 msgid "Fullscreen"
-msgstr ""
+msgstr "Полный экран"
 
 #. Choices for "Mirror fullscreen".
 #: src/launcher/ui/views.cpp:4436
@@ -3300,7 +3378,7 @@ msgstr "Сначала закройте игру, затем обновите."
 
 #: src/launcher/ui/views.cpp:6264
 msgid "Finish or pause downloads before updating Venture."
-msgstr ""
+msgstr "Дождитесь окончания загрузок или приостановите их, прежде чем обновлять Venture."
 
 #. Title of the update dialog while the update downloads and installs; {0} is the new version.
 #: src/launcher/ui/views.cpp:6340
@@ -3310,7 +3388,7 @@ msgstr "Обновление до Venture {0}"
 
 #: src/launcher/ui/views.cpp:6343
 msgid "Your game starts after the update."
-msgstr ""
+msgstr "Игра запустится после обновления."
 
 #: src/launcher/ui/views.cpp:6344
 msgid "Venture restarts after updating."
@@ -3324,7 +3402,7 @@ msgstr "Установка..."
 #: src/launcher/ui/views.cpp:6360
 #, python-brace-format
 msgid "Current version: {0}"
-msgstr ""
+msgstr "Текущая версия: {0}"
 
 #. Update dialog: {0} is the installed version. More text follows on the same line.
 #: src/launcher/ui/views.cpp:6363
@@ -3372,11 +3450,11 @@ msgstr "Доступна Venture {0}"
 #: src/launcher/ui/views.cpp:6395
 #, python-brace-format
 msgid "Game starts in {0} s."
-msgstr ""
+msgstr "Игра запустится через {0} с."
 
 #: src/launcher/ui/views.cpp:6401
 msgid "Play now"
-msgstr ""
+msgstr "Играть сейчас"
 
 #: src/launcher/ui/views.cpp:6401
 msgid "Not now"
@@ -3442,7 +3520,7 @@ msgstr "Поделитесь этой ссылкой на GitHub или в Disco
 
 #: src/launcher/ui/views.cpp:6586
 msgid "Save copy"
-msgstr ""
+msgstr "Сохранить копию"
 
 #: src/launcher/ui/views.cpp:6589
 msgid "Show file"
@@ -3451,15 +3529,15 @@ msgstr "Показать файл"
 #: src/launcher/ui/views.cpp:6614
 #, python-brace-format
 msgid "Saved a copy in {0}."
-msgstr ""
+msgstr "Копия сохранена в {0}."
 
 #: src/launcher/ui/views.cpp:6616
 msgid "Could not save a copy of the report."
-msgstr ""
+msgstr "Не удалось сохранить копию отчета."
 
 #: src/launcher/ui/views.cpp:6618
 msgid "External storage is unavailable."
-msgstr ""
+msgstr "Внешнее хранилище недоступно."
 
 #. A controller input on one hand, such as "Left Thumbstick click"; {0} is the input's name.
 #: src/launcher/ui/views.cpp:6834
